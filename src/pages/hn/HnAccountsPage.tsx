@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Avatar, Button, Form, Input, Modal, Popconfirm, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Avatar, Button, Form, Input, Popconfirm, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { DeleteOutlined, EditOutlined, KeyOutlined, LockOutlined, PlusOutlined, SearchOutlined, TeamOutlined, UnlockOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -8,6 +8,8 @@ import { hnAccountsApi, hnErrorKey, type HnAccount } from '../../api/hn'
 import { PageBanner } from '../../components/PageBanner'
 import { useToast } from '../../hooks/useToast'
 import { fmtCell } from '../../utils/hnFormat'
+import { AppModal } from '../../components/AppModal'
+import { HnHashAllButton } from '../../components/HnHashAllButton'
 
 /*
  * 2026-11-26 [Truong] - HN account management like the old CMS_HN user screen (module "Quản lý tài khoản").
@@ -130,7 +132,12 @@ export default function HnAccountsPage() {
     <div className="page wide">
       <PageBanner avatar={<Avatar size={56} icon={<TeamOutlined />} />} title={t('hn.nav.accounts')} subtitle={t('hn.nav.accountsDesc')}
         chips={d ? [t('hn.acc.count', { n: d.items.length })] : undefined}
-        extra={d?.canAdd ? <Button type="primary" icon={<PlusOutlined />} disabled={!writable} onClick={() => { createForm.resetFields(); setCreating(true) }}>{t('hn.acc.create')}</Button> : undefined} />
+        extra={(
+          <Space wrap>
+            <HnHashAllButton />
+            {d?.canAdd && <Button type="primary" icon={<PlusOutlined />} disabled={!writable} onClick={() => { createForm.resetFields(); setCreating(true) }}>{t('hn.acc.create')}</Button>}
+          </Space>
+        )} />
 
       {mode === 'off' && <Alert type="info" showIcon style={{ marginBottom: 12 }} title={t('hn.acc.modeOff')} />}
       {mode === 'test' && <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={t('hn.acc.modeTest', { list: d?.allowed.join(', ') || '—' })} />}
@@ -148,8 +155,8 @@ export default function HnAccountsPage() {
       <Table<HnAccount> size="middle" rowKey="id" columns={columns} dataSource={rows} loading={list.isFetching} scroll={{ x: 'max-content' }}
         pagination={{ pageSize: 50, showSizeChanger: true, pageSizeOptions: [20, 50, 100] }} />
 
-      <Modal open={creating} title={t('hn.acc.create')} okText={t('hn.acc.create')} confirmLoading={create.isPending} destroyOnHidden
-        onCancel={() => setCreating(false)} onOk={() => createForm.submit()}>
+      <AppModal open={creating} onClose={() => setCreating(false)} size="sm" icon={<PlusOutlined />} title={t('hn.acc.create')}
+        okText={t('hn.acc.create')} cancelText={t('hn.common.cancel')} okLoading={create.isPending} onOk={() => createForm.submit()}>
         <Alert type="info" showIcon style={{ marginBottom: 16 }} title={t('hn.acc.defaultPw', { pw: DEFAULT_PW })} />
         <Form<CreateForm> form={createForm} layout="vertical" onFinish={(v) => create.mutate(v)} autoComplete="off">
           <Form.Item name="employeeId" label={t('hn.acc.employeeId')} rules={[{ required: true, whitespace: true, message: t('hn.acc.required') }]}>
@@ -166,10 +173,10 @@ export default function HnAccountsPage() {
             <Input maxLength={50} />
           </Form.Item>
         </Form>
-      </Modal>
+      </AppModal>
 
-      <Modal open={!!editing} title={editing ? t('hn.acc.edit', { id: editing.userId }) : ''} okText={t('hn.acc.save')} confirmLoading={update.isPending} destroyOnHidden
-        onCancel={() => setEditing(null)} onOk={() => editForm.submit()}>
+      <AppModal open={!!editing} onClose={() => setEditing(null)} size="sm" icon={<EditOutlined />} title={editing ? t('hn.acc.edit', { id: editing.userId }) : ''}
+        okText={t('hn.acc.save')} cancelText={t('hn.common.cancel')} okLoading={update.isPending} onOk={() => editForm.submit()}>
         {editing && (
           <Form<EditForm> form={editForm} layout="vertical" autoComplete="off"
             onFinish={(v) => update.mutate({ id: editing.id, body: { groupId: v.groupId !== editing.groupId ? v.groupId : undefined, email: (v.email ?? '').trim() } })}>
@@ -182,7 +189,7 @@ export default function HnAccountsPage() {
             </Form.Item>
           </Form>
         )}
-      </Modal>
+      </AppModal>
     </div>
   )
 }

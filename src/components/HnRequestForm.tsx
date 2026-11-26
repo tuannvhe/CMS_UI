@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, App, Button, Col, DatePicker, Drawer, Form, Input, Row, Select, Skeleton, Space, TimePicker } from 'antd'
+import { Alert, App, Button, Col, DatePicker, Form, Input, Row, Select, Skeleton, TimePicker } from 'antd'
+import { FormOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
+import { AppModal } from './AppModal'
 import { hnApi, hnErrorKey, type HnApprover, type HnLevelRule, type HnPickEmployee, type HnRequestInput, type HnRequestKind, type HnRequestRules } from '../api/hn'
 
 /* 2026-11-26 [Truong] - HN requests: shared create form (finger register, late/early, leave, overtime) */
@@ -133,13 +135,8 @@ export function HnRequestForm({ kind, open, onClose }: { kind: HnRequestKind; op
   const exclude = (i: number) => [...approvers.filter((a, j) => j !== i && !!a) as string[], ...(kind === 'overtime' ? employeeIds : me ? [me.id] : [])]
 
   return (
-    <Drawer open={open} onClose={onClose} size={720} title={t(`hn.reqForm.title.${kind}`)} destroyOnHidden
-      footer={(
-        <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button onClick={onClose}>{t('hn.common.cancel')}</Button>
-          <Button type="primary" loading={submit.isPending} disabled={mode === 'off' || !rules.data} onClick={() => form.submit()}>{t('hn.reqForm.submit')}</Button>
-        </Space>
-      )}>
+    <AppModal open={open} onClose={onClose} size="md" icon={<FormOutlined />} title={t(`hn.reqForm.title.${kind}`)}
+      okText={t('hn.reqForm.submit')} cancelText={t('hn.common.cancel')} okLoading={submit.isPending} okDisabled={mode === 'off' || !rules.data} onOk={() => form.submit()}>
       {rules.isLoading ? <Skeleton active paragraph={{ rows: 8 }} />
         : rules.isError ? <Alert type="error" showIcon title={t(hnErrorKey(rules.error))} action={<Button size="small" onClick={() => void rules.refetch()}>{t('hn.common.retry')}</Button>} />
         : (
@@ -235,6 +232,6 @@ export function HnRequestForm({ kind, open, onClose }: { kind: HnRequestKind; op
             </Form>
           </>
         )}
-    </Drawer>
+    </AppModal>
   )
 }

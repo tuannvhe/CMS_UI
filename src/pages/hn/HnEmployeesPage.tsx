@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Avatar, Button, Col, DatePicker, Descriptions, Empty, Form, Input, Modal, Radio, Row, Skeleton, Space, Table, Tag, Typography, Upload } from 'antd'
+import { Alert, Avatar, Button, Col, DatePicker, Descriptions, Empty, Form, Input, Radio, Row, Skeleton, Space, Table, Tag, Typography, Upload } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, FileExcelOutlined, IdcardOutlined, PlusOutlined, SearchOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
 import { hnEmployeesApi, hnPasswordResetApi, hnErrorCode, hnErrorKey, type HnEmployeeDetail, type HnEmployeeListItem, type HnEmployeeUpdate } from '../../api/hn'
 import { PageBanner } from '../../components/PageBanner'
+import { AppModal } from '../../components/AppModal'
 import { useToast } from '../../hooks/useToast'
 import { fmtCell } from '../../utils/hnFormat'
 
@@ -67,16 +68,12 @@ export default function HnEmployeesPage() {
   /* 2026-11-26 - HN: reset mật khẩu (cần quyền Edit module "Đổi mật khẩu"; mật khẩu tạm chỉ hiện một lần) */
   const resetStatus = useQuery({ queryKey: ['hn', 'admin', 'password-reset-status'], queryFn: () => hnPasswordResetApi.status(), staleTime: 60_000, retry: false })
   const canReset = !!resetStatus.data?.canReset
-  const [modal, modalHolder] = Modal.useModal()
+  const [resetFor, setResetFor] = useState<string | null>(null)
   const [temp, setTemp] = useState<{ userId: string; password: string } | null>(null)
   const reset = useMutation({
     mutationFn: (id: string) => hnPasswordResetApi.reset(id),
-    onSuccess: (r) => setTemp({ userId: r.userId, password: r.tempPassword }),
-    onError: (e) => toast.error(t(hnErrorKey(e))),
-  })
-  const askReset = (id: string) => modal.confirm({
-    title: t('hn.emp.resetAsk', { id }), content: t('hn.emp.resetAskDesc'), okText: t('hn.emp.resetPw'), cancelText: t('hn.common.cancel'), okButtonProps: { danger: true },
-    onOk: () => reset.mutateAsync(id).catch(() => undefined),
+    onSuccess: (r) => { setResetFor(null); setTemp({ userId: r.userId, password: r.tempPassword }) },
+    onError: (e) => { setResetFor(null); toast.error(t(hnErrorKey(e))) },
   })
   /* 2026-11-25 [Truong] - HN employee Excel export with the current search filter (empty = all, like the old export) */
   const exp = useMutation({ mutationFn: () => hnEmployeesApi.exportFile(q || undefined) })
@@ -96,11 +93,11 @@ export default function HnEmployeesPage() {
         <Space>
           <Button size="small" onClick={() => setDetailId(r.employeeId)}>{t('hn.emp.detail')}</Button>
           {data?.canEdit && <Button size="small" icon={<EditOutlined />} onClick={() => setEditId(r.employeeId)}>{t('hn.emp.edit')}</Button>}
-          {canReset && <Button size="small" danger icon={<KeyOutlined />} onClick={() => askReset(r.employeeId)}>{t('hn.emp.resetPw')}</Button>}
+          {canReset && <Button size="small" danger icon={<KeyOutlined />} onClick={() => setResetFor(r.employeeId)}>{t('hn.emp.resetPw')}</Button>}
         </Space>
       ),
     },
-  ], [t, label, data?.canEdit, canReset, askReset])
+  ], [t, label, data?.canEdit, canReset])
 
   return (
     <div className="page wide">
@@ -130,15 +127,19 @@ export default function HnEmployeesPage() {
         scroll={{ x: 'max-content' }} pagination={{ pageSize: 20, showSizeChanger: true, pageSizeOptions: [20, 50, 100], showTotal: (n, r) => `${r[0]}-${r[1]} / ${n}` }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('hn.common.empty')} /> }} />
 
-      {modalHolder}
-      <Modal open={!!temp} centered onCancel={() => setTemp(null)} destroyOnHidden maskClosable={false} title={temp ? t('hn.emp.resetTitle', { user: temp.userId }) : ''}
-        footer={<Button type="primary" onClick={() => setTemp(null)}>{t('hn.common.close', { defaultValue: 'OK' })}</Button>}>
+      <AppModal open={!!resetFor} onClose={() => !reset.isPending && setResetFor(null)} size="sm" icon={<KeyOutlined />} danger
+        title={t('hn.emp.resetPw')} subtitle={resetFor ?? undefined} okText={t('hn.emp.resetPw')} cancelText={t('hn.common.cancel')} okLoading={reset.isPending}
+        onOk={() => resetFor && reset.mutate(resetFor)}>
+        <Alert type="warning" showIcon title={t('hn.emp.resetAsk', { id: resetFor ?? '' })} description={t('hn.emp.resetAskDesc')} />
+      </AppModal>
+      <AppModal open={!!temp} onClose={() => setTemp(null)} size="sm" icon={<KeyOutlined />} title={t('hn.emp.resetTitle', { user: temp?.userId ?? '' })}
+        footer={<div className="am-actions" style={{ marginLeft: 'auto' }}><Button type="primary" onClick={() => setTemp(null)}>OK</Button></div>}>
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={t('hn.emp.resetNote')} />
         <Space.Compact style={{ width: '100%' }}>
           <Input readOnly value={temp?.password ?? ''} style={{ fontFamily: 'monospace', fontSize: 18, letterSpacing: 1 }} onFocus={(e) => e.target.select()} />
           <Button icon={<CopyOutlined />} onClick={() => { void navigator.clipboard?.writeText(temp?.password ?? '').then(() => toast.success(t('hn.emp.copied'))).catch(() => undefined) }}>{t('hn.emp.copy')}</Button>
         </Space.Compact>
-      </Modal>
+      </AppModal>
 
       <DetailDrawer id={detailId} canEdit={!!data?.canEdit} onClose={() => setDetailId(null)} onEdit={(id) => { setDetailId(null); setEditId(id) }} />
       <EditModal id={editId} creating={creating} onClose={() => { setEditId(null); setCreating(false) }}
@@ -167,12 +168,13 @@ function DetailDrawer({ id, canEdit, onClose, onEdit }: { id: string | null; can
   ] : []
   return (
     /* 2026-11-25 [Truong] - HN employee detail shown as a centered modal instead of a side drawer */
-    <Modal open={!!id} onCancel={onClose} centered width={720} destroyOnHidden title={id ? t('hn.emp.detailTitle', { id }) : ''}
-      styles={{ body: { maxHeight: '75vh', overflowY: 'auto' } }}
-      footer={[
-        <Button key="close" onClick={onClose}>{t('hn.common.cancel')}</Button>,
-        ...(canEdit && d ? [<Button key="edit" type="primary" icon={<EditOutlined />} onClick={() => onEdit(d.employeeId)}>{t('hn.emp.edit')}</Button>] : []),
-      ]}>
+    <AppModal open={!!id} onClose={onClose} size="md" icon={<IdcardOutlined />} title={t('hn.emp.detailTitle', { id: id ?? '' })} subtitle={d?.fullName ?? undefined}
+      footer={(
+        <div className="am-actions" style={{ marginLeft: 'auto' }}>
+          <Button onClick={onClose}>{t('hn.common.cancel')}</Button>
+          {canEdit && d && <Button type="primary" icon={<EditOutlined />} onClick={() => onEdit(d.employeeId)}>{t('hn.emp.edit')}</Button>}
+        </div>
+      )}>
       {q.isLoading ? <Skeleton active paragraph={{ rows: 12 }} />
         : q.isError ? <Alert type="error" showIcon title={t(hnErrorKey(q.error))} />
         : d && (
@@ -181,7 +183,7 @@ function DetailDrawer({ id, canEdit, onClose, onEdit }: { id: string | null; can
             <Descriptions bordered size="small" column={{ xs: 1, sm: 1, md: 2 }} items={rows.map(([k, v]) => ({ key: k, label: label(k), children: v || '—' }))} />
           </>
         )}
-    </Modal>
+    </AppModal>
   )
 }
 
@@ -243,8 +245,9 @@ function EditModal({ id, creating, onClose, onSaved }: { id: string | null; crea
   const sec = (key: string) => <Typography.Title level={5} style={{ margin: '8px 0 12px' }}>{t(key)}</Typography.Title>
 
   return (
-    <Modal open={!!id || creating} onCancel={onClose} width={900} destroyOnHidden centered styles={{ body: { maxHeight: '75vh', overflowY: 'auto', paddingRight: 8 } }} title={creating ? t('hn.emp.createTitle') : id ? t('hn.emp.editTitle', { id }) : ''}
-      okText={t('hn.emp.save')} cancelText={t('hn.common.cancel')} okButtonProps={{ loading: save.isPending, disabled: !ready }}
+    <AppModal open={!!id || creating} onClose={onClose} size="lg" icon={creating ? <PlusOutlined /> : <EditOutlined />}
+      title={creating ? t('hn.emp.createTitle') : t('hn.emp.editTitle', { id: id ?? '' })}
+      okText={t('hn.emp.save')} cancelText={t('hn.common.cancel')} okLoading={save.isPending} okDisabled={!ready}
       onOk={() => { form.validateFields().then((v) => save.mutate(v)).catch(() => undefined) }}>
       {!creating && q.isLoading ? <Skeleton active paragraph={{ rows: 14 }} />
         : !creating && q.isError ? <Alert type="error" showIcon title={t(hnErrorKey(q.error))} />
@@ -310,6 +313,6 @@ function EditModal({ id, creating, onClose, onSaved }: { id: string | null; crea
             </Row>
           </Form>
         )}
-    </Modal>
+    </AppModal>
   )
 }

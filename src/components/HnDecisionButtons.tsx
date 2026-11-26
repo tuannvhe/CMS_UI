@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { App, Button, Input, Modal, Popconfirm, Space } from 'antd'
-import { CheckOutlined, CloseOutlined } from '@ant-design/icons'
+import { App, Button, Input, Popconfirm, Space } from 'antd'
+import { CheckOutlined, CloseCircleOutlined, CloseOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { AppModal } from './AppModal'
 import { hnApi, hnErrorCode, hnErrorKey, type HnDecisionBody, type HnRequestKind } from '../api/hn'
 
 const MAX_REASON = 500
@@ -39,12 +40,12 @@ export function HnDecisionButtons({ target, size = 'small' }: { target: Target; 
         </Popconfirm>
         <Button size={size} danger icon={<CloseOutlined />} disabled={m.isPending} onClick={() => setRejectOpen(true)}>{t('hn.reqForm.reject')}</Button>
       </Space>
-      <Modal open={rejectOpen} title={isGroup ? t('hn.reqForm.rejectGroupTitle', { n: target.count }) : t('hn.reqForm.rejectTitle')}
-        okText={t('hn.reqForm.reject')} okButtonProps={{ danger: true, disabled: !reason.trim(), loading: m.isPending }} cancelText={t('hn.common.cancel')}
-        onOk={() => m.mutate({ action: 'reject', reason: reason.trim() })} onCancel={() => { if (!m.isPending) setRejectOpen(false) }} destroyOnHidden>
+      <AppModal open={rejectOpen} size="sm" icon={<CloseCircleOutlined />} danger title={isGroup ? t('hn.reqForm.rejectGroupTitle', { n: target.count }) : t('hn.reqForm.rejectTitle')}
+        okText={t('hn.reqForm.reject')} okDisabled={!reason.trim()} okLoading={m.isPending} cancelText={t('hn.common.cancel')}
+        onOk={() => m.mutate({ action: 'reject', reason: reason.trim() })} onClose={() => { if (!m.isPending) setRejectOpen(false) }}>
         <div style={{ marginBottom: 6 }}>{t('hn.reqForm.rejectReason')}</div>
-        <Input.TextArea autoFocus rows={3} maxLength={MAX_REASON} showCount value={reason} placeholder={t('hn.reqForm.rejectPh')} onChange={(e) => setReason(e.target.value)} />
-      </Modal>
+        <Input.TextArea autoFocus rows={4} maxLength={MAX_REASON} showCount value={reason} placeholder={t('hn.reqForm.rejectPh')} onChange={(e) => setReason(e.target.value)} />
+      </AppModal>
     </>
   )
 }
