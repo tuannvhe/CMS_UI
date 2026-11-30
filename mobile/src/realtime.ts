@@ -9,6 +9,7 @@ import { AppState } from 'react-native'
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr'
 import { useQueryClient } from '@tanstack/react-query'
 import { API_URL, freshAccessToken } from './api/client'
+import { withQaPost, type QaConversation, type QaPost } from '@web/api/qa'
 
 const HUB_URL = `${API_URL.replace(/\/api$/, '')}/hubs/notify`
 
@@ -18,6 +19,7 @@ export function useRealtime(enabled: boolean) {
     if (!enabled || !API_URL) return
     let conn: HubConnection | null = null
     let alive = true
+    let qaTimer: ReturnType<typeof setTimeout> | undefined
 
     const refreshAll = () => {
       void qc.invalidateQueries({ queryKey: ['notifications'] })
@@ -37,7 +39,13 @@ export function useRealtime(enabled: boolean) {
         void qc.invalidateQueries({ queryKey: ['complaints'] })
       })
       // Tin hỏi đáp mới (của mình hoặc nhân sự trả lời): tải lại danh sách + cuộc trò chuyện đang mở
-      conn.on('qa', () => { void qc.invalidateQueries({ queryKey: ['qa'] }) })
+      // 2026-11-30 - Như Messenger: sự kiện có kèm nguyên tin thì chèn ngay vào cuộc trò chuyện đang mở (khoá ['qa','mine','conv',kênh,chủ đề]).
+      // Tin của chính mình (byStaff = false) đã hiện sẵn lúc bấm gửi nên không chèn. Sau đó tải lại nền (gộp 1,5 giây) để khớp dữ liệu thật.
+      conn.on('qa', (e?: { channel?: string; groupId?: string; byStaff?: boolean; post?: QaPost }) => {
+        if (e?.groupId && e.post && e.byStaff) qc.setQueryData<QaConversation>(['qa', 'mine', 'conv', e.channel, e.groupId], (old) => withQaPost(old, e.post))
+        if (qaTimer) return
+        qaTimer = setTimeout(() => { qaTimer = undefined; void qc.invalidateQueries({ queryKey: ['qa'] }) }, 1500)
+      })
       conn.onreconnected(refreshAll)
       try { await conn.start() } catch { /* mất mạng / máy chủ tắt: lần quay lại app sẽ thử lại, dữ liệu vẫn tự tải định kỳ */ }
     }
@@ -47,6 +55,6 @@ export function useRealtime(enabled: boolean) {
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') { void start().then(refreshAll) } else if (st === 'background') stop()
     })
-    return () => { alive = false; sub.remove(); stop() }
+    return () => { alive = false; if (qaTimer) clearTimeout(qaTimer); sub.remove(); stop() }
   }, [enabled, qc])
 }

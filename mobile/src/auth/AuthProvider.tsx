@@ -10,7 +10,7 @@ import { mobileAuth, type MobileOtpChallenge } from '../api/mobileAuth'
 import { tokenStore } from './tokenStore'
 import i18n, { loadLanguage } from '../i18n'
 import {
-  bioAuthenticate, bioLoginEnabled, bioLoginKind, clearBioCred, loadBioCred, loadLastUser, rememberLogin, saveBioCred, saveLastUser,
+  bioAuthenticate, bioPrompting, bioLoginEnabled, bioLoginKind, clearBioCred, loadBioCred, loadLastUser, rememberLogin, saveBioCred, saveLastUser,
   setBioLogin, setRememberLogin, type BioKind, type SavedLogin,
 } from './bioLogin'
 
@@ -61,7 +61,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [remember, setRemember] = useState(true)
   const qc = useQueryClient()
   const bgAt = useRef<number | null>(null)
-  const prompting = useRef(false)
   // Lựa chọn + mật khẩu của lần đăng nhập đang chờ OTP (quản trị), áp dụng khi OTP đúng
   const pending = useRef<{ userId: string; password: string; opts?: SignInOptions } | null>(null)
 
@@ -97,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Quay lại app sau một lúc ở nền: khoá lại (chỉ "background"; hộp thoại vân tay chỉ làm app "inactive")
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'background') { if (!prompting.current) bgAt.current = Date.now(); return }
+      if (st === 'background') { if (!bioPrompting()) bgAt.current = Date.now(); return }
       if (st === 'active' && bgAt.current != null) {
         const away = Date.now() - bgAt.current
         bgAt.current = null
@@ -107,10 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.remove()
   }, [bioOn])
 
-  const auth = useCallback(async () => {
-    prompting.current = true
-    try { return await bioAuthenticate(i18n.t('mobile.bioLogin.prompt'), i18n.t('mobile.cancel')) } finally { prompting.current = false }
-  }, [])
+  const auth = useCallback(() => bioAuthenticate(i18n.t('mobile.bioLogin.prompt'), i18n.t('mobile.cancel')), [])
 
   /** Áp dụng lựa chọn ở màn đăng nhập sau khi đăng nhập thành công. */
   const applyOptions = useCallback(async (u: AppUser, password: string, opts?: SignInOptions) => {

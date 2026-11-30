@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import * as ImagePicker from 'expo-image-picker'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { qa, QA_DEFAULT_CHANNEL, type QaChannel, type QaImage, type QaPost } from '@web/api/qa'
+import { qa, QA_DEFAULT_CHANNEL, type QaChannel, type QaConversation, type QaImage, type QaPost } from '@web/api/qa'
 import { apiErrorCode } from '@web/api/requests'
 import { emojify, isJumboEmoji } from '@web/utils/emoticons'
 import { absUrl, api, errorCode } from '../api/client'
@@ -90,15 +90,40 @@ export default function QaThreadScreen() {
     onSuccess: (r) => { done(); router.setParams({ channel: QA_DEFAULT_CHANNEL, group: r.groupId }) },
     onError: (e) => Alert.alert(t('qa.panel'), errText(e)),
   })
+  // 2026-11-30 - Gửi tin kiểu Messenger (optimistic): tin hiện ngay trong khung chat và ô soạn được xoá ngay khi bấm gửi,
+  // không đợi POST + tải lại cả cuộc trò chuyện (trước đây phải chờ hai lượt gọi API mới thấy tin, nên cảm giác gửi rất lâu).
+  // Lỗi thì gỡ tin tạm và trả lại chữ / ảnh vào ô soạn.
+  const convKey = ['qa', 'mine', 'conv', channel, group]
+  type ReplyVars = { text: string; imgs: QaImage[]; tempId: number }
   const reply = useMutation({
-    mutationFn: () => qa.reply('mine', conv.data?.thread.channel ?? channel, group, draft.trim(), keys()),
-    onSuccess: done,
-    onError: (e) => Alert.alert(t('qa.panel'), errText(e)),
+    mutationFn: (v: ReplyVars) => qa.reply('mine', conv.data?.thread.channel ?? channel, group, v.text, v.imgs.length ? v.imgs.map((x) => x.key) : undefined),
+    onMutate: async (v: ReplyVars) => {
+      setDraft(''); setImages([])
+      await qc.cancelQueries({ queryKey: convKey })   // lượt tải đang chạy không được ghi đè tin tạm
+      qc.setQueryData<QaConversation>(convKey, (old) => old && {
+        thread: { ...old.thread, awaitingStaff: true },
+        posts: [...old.posts, {
+          id: v.tempId, employeeId: old.thread.employeeId, name: old.thread.employeeName, department: old.thread.department,
+          content: v.text, createdAt: new Date().toISOString(), isAsker: true, images: v.imgs.map((x) => x.url), avatarUrl: null,
+        }],
+      })
+    },
+    onError: (e, v) => {
+      qc.setQueryData<QaConversation>(convKey, (old) => old && { ...old, posts: old.posts.filter((p) => p.id !== v.tempId) })
+      setDraft((cur) => cur || v.text)
+      setImages((cur) => (cur.length ? cur : v.imgs))
+      Alert.alert(t('qa.panel'), errText(e))
+    },
+    onSettled: refresh,
   })
-  const busy = ask.isPending || reply.isPending
+  const busy = ask.isPending
   const len = draft.trim().length
   const canSend = !busy && uploading === 0 && (images.length > 0 ? len <= 4000 : len >= 2)
-  const send = () => { if (canSend) (isNew ? ask : reply).mutate() }
+  const send = () => {
+    if (!canSend) return
+    if (isNew) ask.mutate()
+    else reply.mutate({ text: draft.trim(), imgs: images, tempId: -Date.now() })
+  }
 
   /** Chèn emoji vào đúng chỗ con trỏ. */
   const insertEmoji = (e: string) => {
@@ -292,7 +317,7 @@ function Bubble({ post, first, onImage }: { post: QaPost; first: boolean; onImag
       <Text style={[s.muted, { fontSize: 11, marginHorizontal: 6 }]}>{timeText(post.createdAt)}</Text>
     </View>
   )
-  if (mine) return <View style={{ alignItems: 'flex-end', paddingLeft: 48 }}>{content}</View>
+  if (mine) return <View style={{ alignItems: 'flex-end', paddingLeft: 48, opacity: post.id < 0 ? 0.6 : 1 }}>{content}</View>   /* id âm = tin đang gửi */
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingRight: 40 }}>
       <View style={{ width: 32, marginBottom: 18 }}>{first ? <Avatar name={post.name} uri={post.avatarUrl} size={32} /> : null}</View>

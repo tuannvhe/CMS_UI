@@ -8,6 +8,7 @@
  */
 import * as LocalAuthentication from 'expo-local-authentication'
 import * as SecureStore from 'expo-secure-store'
+import { Platform } from 'react-native'
 
 const FLAG = 'cms.bioLogin'          // = mã tài khoản đã bật
 const ASKED = 'cms.bioLoginAsked'    // = mã tài khoản đã được hỏi bật sau khi đăng nhập
@@ -51,12 +52,27 @@ export async function markBioLoginAsked(userId: string) {
   try { await SecureStore.setItemAsync(ASKED, norm(userId)) } catch { /* bỏ qua */ }
 }
 
+let running = 0
+let endedAt = 0
+/** Đang có hộp xác thực chờ kết quả. */
+export const bioPrompting = () => running > 0
+/** Thời điểm hộp xác thực gần nhất đóng lại (ms). */
+export const bioEndedAt = () => endedAt
+
 /** Hỏi vân tay / khuôn mặt (máy cho dùng mật mã máy làm dự phòng). true: đúng người. */
 export async function bioAuthenticate(prompt: string, cancelLabel: string) {
+  const stale = running > 0
+  running++
   try {
+    // 2026-11-30 - Android: hộp xác thực có thể mất đi mà không trả kết quả (app chuyển nền đúng lúc mở hộp). Khi đó thư viện vẫn nghĩ đang xác thực
+    // và mọi lần gọi sau trả "app_cancel" ngay, không hiện gì cho tới khi tắt hẳn app. Huỷ lượt cũ trước khi hỏi lượt mới.
+    if (Platform.OS === 'android') {
+      await LocalAuthentication.cancelAuthenticate().catch(() => undefined)
+      if (stale) await new Promise((done) => setTimeout(done, 300))
+    }
     const r = await LocalAuthentication.authenticateAsync({ promptMessage: prompt, cancelLabel, disableDeviceFallback: false })
     return r.success
-  } catch { return false }
+  } catch { return false } finally { running--; endedAt = Date.now() }
 }
 
 export interface SavedLogin { userId: string; fullName: string }

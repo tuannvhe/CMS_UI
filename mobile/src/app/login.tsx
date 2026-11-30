@@ -3,13 +3,14 @@
  * màn khoá đăng nhập bằng vân tay / Face ID (tự hỏi khi mở; có thể nhập mật khẩu hoặc đổi tài khoản).
  * 2026-11-26: ô "Ghi nhớ đăng nhập" + "Dùng vân tay / Face ID lần sau"; đã bật thì lần sau (kể cả sau khi đăng xuất) bấm vân tay là vào, điền sẵn mã người dùng. */
 import { useEffect, useRef, useState } from 'react'
-import { Image, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { AppState, Image, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { StatusBar } from 'expo-status-bar'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useTranslation } from 'react-i18next'
 import { bioLabel, useAuth } from '../auth/AuthProvider'
+import { bioEndedAt, bioPrompting } from '../auth/bioLogin'
 import { errorCode } from '../api/client'
 import type { MobileOtpChallenge } from '../api/mobileAuth'
 import { MOBILE_LANGS, setMobileLanguage } from '../i18n'
@@ -86,13 +87,32 @@ export default function LoginScreen() {
     else if (r.result === 'stale') setError('bio_stale')
     else if (r.result !== 'ok') setError(r.result)
   })
-  // Màn khoá / đăng nhập nhanh: tự hỏi vân tay / Face ID một lần khi mở
+  // Màn khoá / đăng nhập nhanh: tự hỏi vân tay / Face ID khi mở màn và mỗi lần app từ nền quay lại.
+  // 2026-11-30 - Chỉ hỏi khi app đã ở trước mặt, chờ một nhịp ngắn: Android bỏ qua (không báo lỗi) hộp xác thực gọi lúc màn hình chưa sẵn sàng.
+  const autoAsk = useRef<() => void>(() => undefined)
+  autoAsk.current = () => {
+    if (locked) { if (!usePassword) void tryBio() }
+    else if (quickBio && !busy && !password) tryBioSignIn()
+  }
+  const wantsBio = (locked || quickBio) && !otp
   useEffect(() => {
-    if (asked.current) return
-    if (locked) { asked.current = true; void tryBio() }
-    else if (quickBio) { asked.current = true; tryBioSignIn() }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locked, quickBio])
+    if (!wantsBio) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const schedule = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        // Vừa đóng hộp xác thực (vd. bấm huỷ ở màn nhập mật mã máy) thì không bật lại ngay
+        if (asked.current || AppState.currentState === 'background' || bioPrompting() || Date.now() - bioEndedAt() < 1500) return
+        asked.current = true
+        autoAsk.current()
+      }, 350)
+    }
+    schedule()
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') { asked.current = false; clearTimeout(timer) } else if (st === 'active') schedule()
+    })
+    return () => { clearTimeout(timer); sub.remove() }
+  }, [wantsBio])
   useEffect(() => { if (!userId && savedLogin?.userId) setUserId(savedLogin.userId) }, [savedLogin, userId])
 
   const id = locked ? user.userId : userId

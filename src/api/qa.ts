@@ -9,6 +9,19 @@ export interface QaImage { key: string; url: string }
 export const QA_DEFAULT_CHANNEL: QaChannel = 'common'
 export interface QaConversation { thread: QaThread; posts: QaPost[] }
 
+/**
+ * 2026-11-30 - Chèn tin nhận qua realtime (sự kiện "qa" có kèm post) vào cuộc trò chuyện đang có trong bộ nhớ, để tin hiện ngay như Messenger.
+ * Bỏ qua nếu đã có tin giống hệt của cùng người trong 60 giây gần đây (tin tạm vừa gửi). id âm = tin tạm; lần tải lại sau đó thay bằng dữ liệu thật.
+ */
+export function withQaPost(old: QaConversation | undefined, p: QaPost | undefined): QaConversation | undefined {
+  if (!old || !p) return old
+  const norm = (s: string) => (s ?? '').replace(/\s+/g, ' ').trim()
+  const at = new Date(p.createdAt).getTime()
+  if (old.posts.slice(-8).some((x) => x.employeeId === p.employeeId && norm(x.content) === norm(p.content) && Math.abs(new Date(x.createdAt).getTime() - at) < 60_000)) return old
+  const avatarUrl = p.avatarUrl ?? [...old.posts].reverse().find((x) => x.employeeId === p.employeeId)?.avatarUrl ?? null
+  return { thread: { ...old.thread, awaitingStaff: p.isAsker, lastAt: p.createdAt }, posts: [...old.posts, { ...p, id: -Date.now(), avatarUrl }] }
+}
+
 /** mine = hỏi đáp của chính mình; manage = nhân sự xem / trả lời mọi chủ đề. */
 export type QaMode = 'mine' | 'manage'
 const base = (mode: QaMode, ch: QaChannel) => (mode === 'mine' ? `/qa/${ch}` : `/admin/qa/${ch}`)
