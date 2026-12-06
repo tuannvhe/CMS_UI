@@ -1,11 +1,16 @@
 import { useEffect } from 'react'
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { withQaPost, type QaConversation, type QaPost } from '../api/qa'
 import { useToast } from './useToast'
 import { useAuth } from '../auth/AuthContext'
 import { notifications, type Notice, type NoticeList } from '../api/notifications'
 
 const KEY: readonly unknown[] = ['notifications']
+
+/** Sự kiện realtime "qa" từ máy chủ. notify = lượt hỏi mới (chủ đề mới / nhắn lại sau khi nhân sự đã trả lời): màn nhân sự hiện thông báo nổi. */
+export interface QaEvent { channel: 'salary' | 'common'; groupId: string; byStaff: boolean; notify?: boolean; title?: string; name?: string; employeeId?: string; preview?: string; /** 2026-11-30: nguyên tin vừa gửi */ post?: QaPost }
+export const QA_EVENT = 'cmsvn:qa'
 
 /**
  * Thông báo của tôi: tải danh sách từ API và nhận thông báo mới realtime qua SignalR (/hubs/notify).
@@ -43,8 +48,16 @@ export function useNotifications(take = 30) {
     // Tin nhắn hỏi đáp mới (không vào chuông): làm mới ngay màn Hỏi đáp / Trả lời hỏi đáp đang mở.
     // Tin đến dồn dập thì gộp thành một lần tải lại (trễ tối đa 1,5 giây).
     let qaTimer: ReturnType<typeof setTimeout> | undefined
-    conn.on('qa', () => {
+    conn.on('qa', (e: QaEvent) => {
+      // Thanh Hỏi đáp (QaPanel) nghe sự kiện này để hiện thông báo nổi cho nhân sự khi có lượt hỏi mới
+      window.dispatchEvent(new CustomEvent<QaEvent>(QA_EVENT, { detail: e }))
+      // 2026-11-30 - Như Messenger: sự kiện có kèm nguyên tin thì chèn thẳng vào cuộc trò chuyện đang mở, không đợi gọi API.
+      // Khoá: ['qa', 'conv', mode, channel, group]
+      const isThisConv = (k: readonly unknown[]) => k[1] === 'conv' && k[3] === e?.channel && k[4] === e?.groupId
+      if (e?.groupId && e.post) qc.setQueriesData<QaConversation>({ queryKey: ['qa', 'conv'], predicate: (q) => isThisConv(q.queryKey) }, (old) => withQaPost(old, e.post))
+      else if (e?.groupId) void qc.invalidateQueries({ queryKey: ['qa'], predicate: (q) => isThisConv(q.queryKey) })
       if (qaTimer) return
+      // Danh sách chủ đề + các chấm + đối chiếu cuộc trò chuyện với dữ liệu thật: gộp, chạy nền sau 1,5 giây
       qaTimer = setTimeout(() => { qaTimer = undefined; qc.invalidateQueries({ queryKey: ['qa'] }) }, 1500)
     })
     conn.onreconnected(() => { qc.invalidateQueries({ queryKey: KEY }); qc.invalidateQueries({ queryKey: ['qa'] }) })
