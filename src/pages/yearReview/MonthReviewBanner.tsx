@@ -9,7 +9,7 @@ import './yearReview.css'
 export function MonthReviewBanner() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const q = useQuery({ queryKey: ['month-review', 'me', 'latest'], queryFn: () => monthReview.mine(), retry: false, staleTime: 10 * 60_000 })
+  const q = useQuery({ queryKey: ['month-review', 'me', 'latest'], queryFn: () => monthReview.mine(), retry: false, staleTime: 10 * 60_000, refetchInterval: 60 * 60_000 })
   const d = q.data
   if (!d || !Array.isArray(d.shelf)) return null
   const fresh = periodKey(d) > seenPeriod()

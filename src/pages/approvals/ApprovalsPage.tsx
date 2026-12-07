@@ -63,7 +63,7 @@ function GroupRows({ kind, group, onReject, onApprove, approving }: { kind: Appr
         { title: t('leave.to'), dataIndex: 'dateTo', width: 105, render: (v: string | null) => (v ? dayjs(v).format('DD/MM/YYYY') : '') },
         { title: t('leave.days'), dataIndex: 'hours', width: 90, align: 'center', render: (v: string) => <AmountBadge value={v} unit={t('apr.days')} /> },
         { title: t('att.shift'), dataIndex: 'shift', width: 110, render: (v: string) => <ShiftChip value={v} /> },
-        { title: `${t('req.timeIn')} – ${t('req.timeOut')}`, width: 120, align: 'center', render: (_: unknown, r: ApprovalRow) => <TimeRange from={r.timeFrom} to={r.timeTo} /> },
+        { title: t('leave.timeRange'), width: 150, align: 'center', render: (_: unknown, r: ApprovalRow) => <TimeRange from={r.timeFrom} to={r.timeTo} /> },
         { title: t('req.reason'), dataIndex: 'reason', ellipsis: { showTitle: true }, width: 200 },
         { title: t('leave.handover'), dataIndex: 'extra', ellipsis: { showTitle: true }, width: 150 },
         sender,

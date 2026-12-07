@@ -119,7 +119,7 @@ export function FloatingHScroll() {
     bar.addEventListener('scroll', onBarScroll)
     bar.addEventListener('wheel', onBarWheel, { passive: false })
     // Dữ liệu tải xong / đổi trang / mở modal làm bảng đổi kích thước: tính lại (gộp theo khung hình).
-    const mo = new MutationObserver((ms) => { if (ms.some((m) => m.target !== bar && m.target !== inner)) schedule() })
+    const mo = new MutationObserver((ms) => { if (ms.some((m) => m.target !== bar && m.target !== inner && !(m.target instanceof Element && m.target.closest('.bk-root')))) schedule() })
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] })
     const timer = window.setInterval(schedule, 1000)   // phòng khi kích thước đổi mà không có sự kiện nào
     schedule()

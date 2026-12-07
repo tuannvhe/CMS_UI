@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, DatePicker, Descriptions, Input, InputNumber, Select, Skeleton, Space, Typography } from 'antd'
 import { EditOutlined } from '@ant-design/icons'
+import { HandoverSelect, joinHandover, splitHandover } from '../../components/HandoverSelect'
 import { AppModal } from '../../components/AppModal'
 import { ApproverEmailWarning, approverOption, noEmailNames } from '../../components/ApproverEmailWarning'
 import { ApproverChain, MIN_APPROVERS } from '../../components/ApproverChain'
@@ -84,12 +85,12 @@ export function EditLeaveDraftModal({ row, onClose }: { row: LeaveDraftRow | nul
           </Space.Compact>
           <Typography.Text type="secondary" style={{ fontSize: 12, marginTop: -6 }}>{t('leave.totalDaysHint')}</Typography.Text>
           <Space.Compact style={full}>
-            <Select style={{ width: '50%' }} showSearch filterOption={foldFilter()} placeholder={t('req.timeIn')} value={timeIn} onChange={setTimeIn} disabled={!shift} options={timeOptions(times.data?.start)} />
-            <Select style={{ width: '50%' }} showSearch filterOption={foldFilter()} placeholder={t('req.timeOut')} value={timeOut} onChange={setTimeOut} disabled={!shift} options={timeOptions(times.data?.end)} />
+            <Select style={{ width: '50%' }} showSearch filterOption={foldFilter()} placeholder={t('leave.timeFrom')} value={timeIn} onChange={setTimeIn} disabled={!shift} options={timeOptions(times.data?.start)} />
+            <Select style={{ width: '50%' }} showSearch filterOption={foldFilter()} placeholder={t('leave.timeTo')} value={timeOut} onChange={setTimeOut} disabled={!shift} options={timeOptions(times.data?.end)} />
           </Space.Compact>
           <Select style={full} placeholder={t('leave.reasonSelect')} value={reasonCode} onChange={setReasonCode} loading={reasons.isLoading}
             options={(reasons.data ?? []).map((r) => ({ value: r.value, label: r.label }))} />
-          <Input.TextArea rows={2} maxLength={500} value={person} onChange={(e) => setPerson(e.target.value)} placeholder={t('leave.personTakeJob')} />
+          <HandoverSelect style={full} value={splitHandover(person)} onChange={(v) => setPerson(joinHandover(v))} />
           <Input.TextArea rows={2} maxLength={500} value={other} onChange={(e) => setOther(e.target.value)} placeholder={t('leave.otherReason')} />
           <Typography.Text strong>{t('req.sectionApprovers')}</Typography.Text>
           <ApproverChain count={4} values={ap} onChange={setAp} options={(_, cur) => optionsFor(cur)} />

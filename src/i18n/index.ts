@@ -5,12 +5,18 @@ import { IDC_FILTER_BUNDLES } from './idcFilter'
 import { IDC_ERP_BUNDLES } from './idcErp'
 import { ACCOUNT_RECLAIM_BUNDLES } from './accountReclaim'
 import { CUSTOMS_RECONCILE_BUNDLES } from './customsReconcile'
+import { FACIAL_DIFF_BUNDLES } from './facialDiff'
 import { CUSTOMS_INVOICE_AI_BUNDLES } from './customsInvoiceAi'
 import { PURCHASE_INVOICES_BUNDLES } from './purchaseInvoices'
 import { CMP_EXTRA_BUNDLES } from './cmpExtra'
 import { UI_EXTRA_BUNDLES } from './uiExtra'
 import { YEAR_REVIEW_BUNDLES } from './yearReview'
 import { MONTH_REVIEW_BUNDLES } from './monthReview'
+import { FOOD_VOTE_BUNDLES } from './foodVote'
+import { OJT_BOOK_BUNDLES } from './ojtBook'
+import { TRAINING_BUNDLES } from './training'
+import { ONBOARDING_BUNDLES } from './onboarding'
+import { DEVICES_BUNDLES } from './devices'
 import { REC_GRID_BUNDLES } from './recGrid'
 import { REC_MAIL_BULK_BUNDLES } from './recMailBulk'
 import { SITE_BUNDLES } from './site'
@@ -154,6 +160,7 @@ const vi = {
       attendance_forgot: 'Nhắc thiếu vân tay lúc 08:30 (gửi người thiếu, gộp 7 ngày gần nhất)',
       ojt_assigned: 'OJT: phân mentor (báo người duyệt, mentor và nhân viên mới)',
       ojt_reminder: 'OJT: nhắc 16:00 nếu hôm nay chưa viết nhật ký',
+      foodvote_open: 'Bình chọn món ăn hằng tháng: mùng 1 mở form + nhắc hạn chót cho người chưa vote',
       kpi_flow: 'KPI phòng ban: giao phiếu, nộp, duyệt / từ chối, khoá / mở lại kỳ (báo người nhập và người duyệt)',
       feed_flagged: 'Diễn đàn: nội dung chứa từ ngữ kiểm soát đã tự ẩn (báo nhân sự)',
       feed_reported: 'Diễn đàn: nội dung bị báo cáo (báo nhân sự)',
@@ -188,6 +195,7 @@ const vi = {
   common: {
     screensN: '{{n}} màn hình',
     records: '{{n}} dòng',
+    colPin: { pin: 'Ghim cột (luôn hiện khi kéo ngang)', unpin: 'Bỏ ghim cột' },
     colFilter: { pageOnly: 'Chỉ lọc trong trang đang hiển thị.', hiddenAll: 'Bộ lọc ở tiêu đề cột đang ẩn hết các dòng của trang này.', clearAll: 'Bỏ lọc cột', values: 'Giá trị', text: 'Lọc theo văn bản', search: 'Tìm giá trị…', all: '(Tất cả)', blanks: '(Trống)', empty: 'Không có giá trị', clear: 'Xoá lọc', close: 'Đóng', apply: 'Áp dụng', textPh: 'Nhập nội dung…', op: { contains: 'Chứa', notContains: 'Không chứa', equals: 'Bằng', startsWith: 'Bắt đầu bằng', endsWith: 'Kết thúc bằng' } },
     comingSoon: 'Sắp ra mắt',
     comingSoonDesc: 'Phân hệ này đang được xây dựng và sẽ sớm có mặt.',
@@ -456,7 +464,7 @@ const vi = {
     err: { already_done: 'Đơn này đã được xác nhận trước đó.', not_left_yet: 'Hãy xác nhận người này ra cổng trước.', no_return_expected: 'Đơn này đăng ký không quay lại.', not_found: 'Không tìm thấy đơn (chưa được duyệt hoặc không phải của hôm nay).', generic: 'Có lỗi xảy ra, vui lòng thử lại.' },
   },
   sys: {
-    pageKey: { customsErpPush: 'Chạy thử / đẩy tờ khai hải quan sang ERP (Import / Export Permit)', meals: 'Quản lý suất ăn (duyệt đơn chờ, điều chỉnh số suất)', recruitEditResult: 'Sửa kết quả phỏng vấn (kết quả, điểm đánh giá, kết quả chốt; có ghi lịch sử)', recruitOffer: 'Xem offer tuyển dụng (lương, phụ cấp)', recruitSalary: 'Xem lương hiện tại / mong muốn của ứng viên', recruitLead: 'Trưởng HR tuyển dụng (mở lại phiếu đánh giá đã nộp)' },
+    pageKey: { deviceEdit: 'Quản lý thiết bị: được thao tác (thêm, sửa, xoá, nhập Excel, ảnh, danh mục, mẫu tem, đổi trạng thái). Không bật = chỉ xem, in tem, xuất Excel', customsErpPush: 'Chạy thử / đẩy tờ khai hải quan sang ERP (Import / Export Permit)', meals: 'Quản lý suất ăn (duyệt đơn chờ, điều chỉnh số suất)', recruitEditResult: 'Sửa kết quả phỏng vấn (kết quả, điểm đánh giá, kết quả chốt; có ghi lịch sử)', recruitOffer: 'Xem offer tuyển dụng (lương, phụ cấp)', recruitSalary: 'Xem lương hiện tại / mong muốn của ứng viên', recruitLead: 'Trưởng HR tuyển dụng (mở lại phiếu đánh giá đã nộp)' },
     userGrants: 'Cấp riêng cho từng người', userGrantsHint: 'Cấp riêng cho một người cố định vào màn bất kỳ (kể cả màn thường như Phiếu lương khi nhóm của họ bị tắt màn đó), không mở cho cả nhóm. Màn thường như Phiếu lương chỉ cho xem dữ liệu của chính người đó. Người được cấp thấy màn đó trong menu và dùng được ngay (đăng nhập lại hoặc F5 nếu đang mở).', userGrantAdd: 'Thêm người', userGrantNone: 'Chưa cấp riêng cho ai.', userGrantRemove: 'Thu hồi', userGrantRemoveAsk: 'Thu hồi mọi màn đã cấp riêng cho {{name}}?', userGrantNote: 'Không có trong danh sách: quản lý tài khoản, phân quyền (tương đương trao toàn quyền), khôi phục dữ liệu, cài đặt thông báo (chuyển email sang người khác), màn ERP tạm thời và ủy quyền duyệt (chỉ dành cho người duyệt).', 
     groups: 'Nhóm quyền (hệ thống cũ)', usersN: '{{n}} người dùng', hiddenGroupsN: 'Đã ẩn {{n}} nhóm không dùng (không có người dùng hoặc đã ngừng hoạt động)', customN: '{{n}} trang tùy chỉnh', on: 'Bật', off: 'Tắt', custom: 'Tùy chỉnh',
     accessOf: 'Trang được dùng — nhóm {{name}}', colPage: 'Trang', colFile: 'Trang tương ứng ở hệ thống cũ', colDefault: 'Mặc định (menu cũ)', colAllowed: 'Được dùng', folderOther: 'Khác', folderCount: '{{on}}/{{total}} màn', expandAll: 'Mở hết thư mục', collapseAll: 'Thu gọn hết',
@@ -1316,10 +1324,14 @@ const vi = {
     sectionPeriod: 'Thời gian nghỉ', sectionReason: 'Lý do & bàn giao',
     period: 'Từ ngày – đến ngày', totalDays: 'Số ngày nghỉ', totalDaysHint: 'Chỉ nhập số nguyên hoặc 0,5, tối đa 366 ngày.',
     reasonSelect: 'Chọn loại nghỉ', otherReason: 'Ghi chú / lý do chi tiết (không bắt buộc)', personTakeJob: 'Người nhận bàn giao công việc',
+    timeFrom: 'Nghỉ từ giờ', timeTo: 'Tới giờ', timeRange: 'Nghỉ từ giờ – tới giờ', personPick: 'Chọn người nhận bàn giao (có thể chọn nhiều người, bộ phận bất kỳ)', personHint: 'Gõ ít nhất 2 ký tự mã hoặc tên (mọi bộ phận)',
+    friFrom: 'T6, T7: nghỉ từ giờ', friTo: 'T6, T7: tới giờ', friHint: 'Tuỳ chọn, khi nghỉ nhiều ngày: T6, T7 dùng giờ riêng này (thường tới 17:00). Đơn tự tách theo nhóm ngày, bỏ Chủ nhật, số ngày tính theo từng nhóm.', friBoth: 'Nhập đủ cả giờ bắt đầu và kết thúc của T6, T7.', friSplit: 'Tách {{n}} đơn', halfPick: 'Ngày nghỉ nửa ngày (0,5) trong đợt — chọn ngày rồi nhập giờ riêng',
+    previewTitle: 'Giờ nghỉ từng ngày (kiểm tra trước khi Thêm)', previewSwap: 'Ngày làm bù đã tính theo ngày được thay.', previewSun: 'Chủ nhật không tính (trừ ngày làm bù).', wd: { 0: 'CN', 1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7' },
+    swapPick: 'Ngày làm bù {{d}}: thay cho ngày nào?', swapLate: 'Thay ngày T2–T5 (giờ ra như T2–T5)', swapEarly: 'Thay ngày T6–T7 (giờ ra như T6–T7)',
     approverFour: 'Trụ sở (Headquarter)', approverHint: 'Cần ít nhất 2 người duyệt; chọn xong người này sẽ hiện thêm ô cho người tiếp theo.',
     from: 'Từ ngày', to: 'Đến ngày', days: 'Số ngày', handover: 'Nhận việc', total: 'Ngày nghỉ',
     draftsEmpty: 'Chưa có đơn nghỉ nháp.', submittedEmpty: 'Không có đơn nghỉ trong khoảng này.',
-    err: { totalDays: 'Số ngày chỉ được là số nguyên hoặc 0,5 và không quá 366 ngày.', personTakeJob: 'Hãy nhập người nhận bàn giao công việc.' },
+    err: { totalDays: 'Số ngày chỉ được là số nguyên hoặc 0,5 và không quá 366 ngày.', personTakeJob: 'Hãy chọn người nhận bàn giao công việc.' },
   },
   occ: { women20: { title: 'Chúc mừng ngày Phụ nữ Việt Nam 20/10', sub: 'Kính chúc chị em luôn rạng rỡ, hạnh phúc và thành công!', name: 'Ngày Phụ nữ Việt Nam 20/10' }, women8: { title: 'Chúc mừng Ngày Quốc tế Phụ nữ 8/3', sub: 'Chúc chị em một ngày thật nhiều hoa, nụ cười và yêu thương!', name: 'Quốc tế Phụ nữ 8/3' }, tet: { title: 'Chúc mừng năm mới {{year}}', sub: 'An khang thịnh vượng, vạn sự như ý!', name: 'Tết Nguyên đán' }, newyear: { title: 'Chúc mừng năm mới {{year}}', sub: 'Một năm mới nhiều sức khoẻ, thành công và niềm vui!', name: 'Tết Dương lịch' }, liberation: { title: 'Chào mừng 30/4 và Quốc tế Lao động 1/5', sub: 'Chúc mọi người kỳ nghỉ lễ vui vẻ bên gia đình!', name: 'Lễ 30/4 – 1/5' }, national: { title: 'Chào mừng Quốc khánh 2/9', sub: 'Tự hào Việt Nam – chúc mọi người một ngày lễ ý nghĩa!', name: 'Quốc khánh 2/9' }, midautumn: { title: 'Chúc mừng Tết Trung thu', sub: 'Trăng rằm tròn đầy, gia đình sum họp, các bé vui hội đèn lồng!', name: 'Tết Trung thu' }, xmas: { title: 'Giáng sinh an lành', sub: 'Chúc mọi người một mùa lễ hội ấm áp và bình yên!', name: 'Giáng sinh' } },
   bdm: { saved: 'Đã lưu tin chúc mừng sinh nhật.', dirty: 'Có thay đổi chưa lưu. Bấm "Lưu thay đổi" để áp dụng cho các lần gửi sau.', reset: 'Dùng mẫu mặc định', enabled: 'Gửi thông báo chúc mừng lúc 07:00 mỗi ngày', company: 'Tên công ty (thay cho {company})', title: 'Tiêu đề', body: 'Nội dung', vars: 'Có thể dùng:', preview: 'Xem trước', previewNote: 'Xem trước với tên mẫu {{name}}; khi gửi, {name} là họ tên của từng người. Bản mặc định không bị mất: bấm "Dùng mẫu mặc định" rồi lưu để quay lại.', err: { company: 'Tên công ty không được trống (tối đa 80 ký tự).', title: 'Tiêu đề không được trống (tối đa 150 ký tự).', body: 'Nội dung không được trống (tối đa 4000 ký tự).' } },
@@ -1456,6 +1468,7 @@ const en: typeof vi = {
       attendance_forgot: 'Missing punch reminder at 08:30 (to the person, last 7 days in one notice)',
       ojt_assigned: 'OJT: mentor assignment (to approver, mentor and new hire)',
       ojt_reminder: 'OJT: 16:00 reminder if today’s diary is not written',
+      foodvote_open: 'Monthly menu vote: opened on the 1st + deadline reminder for people who have not voted',
       kpi_flow: 'Department KPI: sheet assigned, submitted, approved / rejected, period locked / reopened (to owners and approvers)',
       feed_flagged: 'Forum: content with a controlled word auto-hidden (to HR)',
       feed_reported: 'Forum: content reported (to HR)',
@@ -1490,6 +1503,7 @@ const en: typeof vi = {
   common: {
     screensN: '{{n}} screens',
     records: '{{n}} rows',
+    colPin: { pin: 'Pin column (stays visible when scrolling sideways)', unpin: 'Unpin column' },
     colFilter: { pageOnly: 'Filters the current page only.', hiddenAll: 'Column header filters are hiding every row on this page.', clearAll: 'Clear column filters', values: 'Values', text: 'Text Filters', search: 'Search values…', all: '(All)', blanks: '(Blanks)', empty: 'No values', clear: 'Clear Filter', close: 'Close', apply: 'Apply', textPh: 'Enter text…', op: { contains: 'Contains', notContains: 'Does not contain', equals: 'Equals', startsWith: 'Begins with', endsWith: 'Ends with' } },
     comingSoon: 'Coming soon',
     comingSoonDesc: 'This module is under construction and will be available soon.',
@@ -1758,7 +1772,7 @@ const en: typeof vi = {
     err: { already_done: 'This form was already confirmed.', not_left_yet: 'Confirm that this person has left first.', no_return_expected: 'This form was registered as not returning.', not_found: 'Form not found (not approved or not for today).', generic: 'Something went wrong, please try again.' },
   },
   sys: {
-    pageKey: { customsErpPush: 'Test / push customs declarations to the ERP (import / export permits)', meals: 'Manage meals (approve pending orders, adjust counts)', recruitEditResult: 'Edit interview results (result, scores, final result; logged)', recruitOffer: 'View recruitment offers (salary, allowances)', recruitSalary: 'View candidates\' current / expected salary', recruitLead: 'Recruitment HR lead (reopen submitted evaluations)' },
+    pageKey: { deviceEdit: 'Device management: can edit (add, edit, delete, Excel import, photos, catalogs, label templates, change status). Off = view, print labels and export only', customsErpPush: 'Test / push customs declarations to the ERP (import / export permits)', meals: 'Manage meals (approve pending orders, adjust counts)', recruitEditResult: 'Edit interview results (result, scores, final result; logged)', recruitOffer: 'View recruitment offers (salary, allowances)', recruitSalary: 'View candidates\' current / expected salary', recruitLead: 'Recruitment HR lead (reopen submitted evaluations)' },
     userGrants: 'Grant to individuals', userGrantsHint: 'Grant one specific person any page (including regular pages such as Payslip when their group has it turned off), without opening it to a whole group. Regular pages such as Payslip only show their own data. They see the page in the menu and can use it right away (sign in again or press F5 if already open).', userGrantAdd: 'Add person', userGrantNone: 'Nobody has individual grants yet.', userGrantRemove: 'Revoke', userGrantRemoveAsk: 'Revoke every page granted individually to {{name}}?', userGrantNote: 'Not available here: user management and permissions (same as full control), data recovery, notification settings (can redirect e-mails), temporary ERP pages and approval delegation (approvers only).', 
     groups: 'Permission groups (legacy system)', usersN: '{{n}} users', hiddenGroupsN: '{{n}} unused groups hidden (no users or inactive)', customN: '{{n}} custom pages', on: 'On', off: 'Off', custom: 'Custom',
     accessOf: 'Pages allowed — group {{name}}', colPage: 'Page', colFile: 'Matching legacy page', colDefault: 'Default (legacy menu)', colAllowed: 'Allowed', folderOther: 'Other', folderCount: '{{on}}/{{total}} pages', expandAll: 'Expand all folders', collapseAll: 'Collapse all',
@@ -2618,10 +2632,14 @@ const en: typeof vi = {
     sectionPeriod: 'Leave period', sectionReason: 'Reason & handover',
     period: 'From date – to date', totalDays: 'Days of leave', totalDaysHint: 'Whole numbers or 0.5 only, up to 366 days.',
     reasonSelect: 'Select leave type', otherReason: 'Note / detailed reason (optional)', personTakeJob: 'Person taking over your work',
+    timeFrom: 'Leave from', timeTo: 'Until', timeRange: 'Leave from – until', personPick: 'Select the person taking over your work', personHint: 'Type at least 2 characters of ID or name (any department)',
+    friFrom: 'Fri, Sat: leave from', friTo: 'Fri, Sat: until', friHint: 'Optional for multi-day leave: Fri and Sat use these times (usually until 17:00). The request is split by day group, Sundays skipped, days counted per group.', friBoth: 'Enter both start and end time for Fri/Sat.', friSplit: 'Split into {{n}} requests', halfPick: 'Half-day (0.5) days in this period — pick day, then enter its own hours',
+    previewTitle: 'Leave hours per day (check before adding)', previewSwap: 'Make-up days follow the day they replace.', previewSun: 'Sundays are not counted (except make-up days).', wd: { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' },
+    swapPick: 'Make-up day {{d}}: replaces which day?', swapLate: 'Replaces a Mon–Thu day (Mon–Thu end time)', swapEarly: 'Replaces a Fri–Sat day (Fri–Sat end time)',
     approverFour: 'Headquarter', approverHint: 'At least 2 approvers are required; the next box appears after you choose each one.',
     from: 'From', to: 'To', days: 'Days', handover: 'Handover', total: 'Leave days',
     draftsEmpty: 'No leave drafts yet.', submittedEmpty: 'No leave forms in this range.',
-    err: { totalDays: 'Days must be a whole number or 0.5, at most 366.', personTakeJob: 'Please enter who takes over your work.' },
+    err: { totalDays: 'Days must be a whole number or 0.5, at most 366.', personTakeJob: 'Please select who takes over your work.' },
   },
   occ: { women20: { title: 'Happy Vietnamese Women\'s Day – 20 October', sub: 'Wishing all our women a radiant, happy and successful day!', name: 'Vietnamese Women\'s Day (20/10)' }, women8: { title: 'Happy International Women\'s Day', sub: 'Wishing you a day full of flowers, smiles and love!', name: 'International Women\'s Day (8/3)' }, tet: { title: 'Happy New Year {{year}}', sub: 'Health, prosperity and every wish come true!', name: 'Lunar New Year (Tết)' }, newyear: { title: 'Happy New Year {{year}}', sub: 'Wishing you health, success and joy all year long!', name: 'New Year' }, liberation: { title: 'Celebrating 30 April and Labour Day 1 May', sub: 'Enjoy the holiday with your family!', name: '30/4 – 1/5 holiday' }, national: { title: 'Celebrating National Day, 2 September', sub: 'Proud of Vietnam – have a meaningful holiday!', name: 'National Day (2/9)' }, midautumn: { title: 'Happy Mid-Autumn Festival', sub: 'A full moon, family together and lanterns for the children!', name: 'Mid-Autumn Festival' }, xmas: { title: 'Merry Christmas', sub: 'Wishing you a warm and peaceful holiday season!', name: 'Christmas' } },
   bdm: { saved: 'Birthday message saved.', dirty: 'Unsaved changes. Click "Save changes" to use them for the next sends.', reset: 'Use the default text', enabled: 'Send the greeting at 07:00 every day', company: 'Company name (replaces {company})', title: 'Title', body: 'Message', vars: 'You can use:', preview: 'Preview', previewNote: 'Previewed with the sample name {{name}}; when sent, {name} is each person\'s full name. Click "Use the default text" and save to go back to the original.', err: { company: 'Company name is required (max 80 characters).', title: 'Title is required (max 150 characters).', body: 'Message is required (max 4000 characters).' } },
@@ -2758,6 +2776,7 @@ const ko: typeof vi = {
       attendance_forgot: '08:30 지문 누락 알림(본인에게, 최근 7일을 하나로)',
       ojt_assigned: 'OJT: 멘토 지정(결재자·멘토·신입에게)',
       ojt_reminder: 'OJT: 오늘 일지 미작성 시 16:00 알림',
+      foodvote_open: '월간 식단 투표: 1일 오픈 + 마감일 미투표자 알림',
       kpi_flow: '부서 KPI: 시트 배정, 제출, 승인 / 반려, 기간 잠금 / 재개(입력자·승인자에게)',
       feed_flagged: '포럼: 관리 단어 포함으로 자동 숨김(인사팀에게)',
       feed_reported: '포럼: 신고된 콘텐츠(인사팀에게)',
@@ -2792,6 +2811,7 @@ const ko: typeof vi = {
   common: {
     screensN: '{{n}}개 화면',
     records: '{{n}}행',
+    colPin: { pin: '열 고정 (가로 스크롤 시 항상 표시)', unpin: '열 고정 해제' },
     colFilter: { pageOnly: '현재 페이지에서만 필터링됩니다.', hiddenAll: '열 필터 때문에 이 페이지의 모든 행이 숨겨졌습니다.', clearAll: '열 필터 해제', values: '값', text: '텍스트 필터', search: '값 검색…', all: '(전체)', blanks: '(빈 값)', empty: '값 없음', clear: '필터 지우기', close: '닫기', apply: '적용', textPh: '내용 입력…', op: { contains: '포함', notContains: '포함하지 않음', equals: '같음', startsWith: '시작', endsWith: '끝' } },
     comingSoon: '준비 중',
     comingSoonDesc: '이 모듈은 구축 중이며 곧 제공됩니다.',
@@ -3060,7 +3080,7 @@ const ko: typeof vi = {
     err: { already_done: '이미 확인된 신청서입니다.', not_left_yet: '먼저 외출을 확인하세요.', no_return_expected: '복귀하지 않는 신청서입니다.', not_found: '신청서를 찾을 수 없습니다 (미승인 또는 오늘 건이 아님).', generic: '오류가 발생했습니다. 다시 시도하세요.' },
   },
   sys: {
-    pageKey: { customsErpPush: '세관 신고서 ERP 테스트 / 전송 (수입 / 수출 허가서)', meals: '식사 관리 (대기 신청 승인, 식수 조정)', recruitEditResult: '면접 결과 수정 (결과, 평가 점수, 확정 결과; 이력 기록)', recruitOffer: '채용 오퍼 보기 (급여, 수당)', recruitSalary: '지원자 현재 / 희망 급여 보기', recruitLead: '채용 HR 책임자 (제출된 평가표 다시 열기)' },
+    pageKey: { deviceEdit: '장비 관리: 편집 가능(추가, 수정, 삭제, 엑셀 가져오기, 사진, 목록, 라벨 양식, 상태 변경). 끄면 조회·라벨 출력·엑셀 내보내기만', customsErpPush: '세관 신고서 ERP 테스트 / 전송 (수입 / 수출 허가서)', meals: '식사 관리 (대기 신청 승인, 식수 조정)', recruitEditResult: '면접 결과 수정 (결과, 평가 점수, 확정 결과; 이력 기록)', recruitOffer: '채용 오퍼 보기 (급여, 수당)', recruitSalary: '지원자 현재 / 희망 급여 보기', recruitLead: '채용 HR 책임자 (제출된 평가표 다시 열기)' },
     userGrants: '개인별 권한 부여', userGrantsHint: '그룹 전체가 아니라 특정 한 사람에게 화면을 부여합니다(그룹에서 꺼진 급여명세서 같은 일반 화면 포함). 급여명세서 같은 일반 화면은 본인 데이터만 보입니다. 부여받은 사람은 메뉴에서 화면을 보고 바로 사용할 수 있습니다(열려 있으면 다시 로그인하거나 F5).', userGrantAdd: '사람 추가', userGrantNone: '개인별로 부여된 권한이 없습니다.', userGrantRemove: '회수', userGrantRemoveAsk: '{{name}}님에게 개인별로 부여한 모든 화면을 회수할까요?', userGrantNote: '목록에 없음: 계정 관리, 권한 관리(전체 권한과 같음), 데이터 복구, 알림 설정(메일을 다른 사람에게 돌릴 수 있음), 임시 ERP 화면, 결재 위임(결재자 전용).', 
     groups: '권한 그룹(기존 시스템)', usersN: '사용자 {{n}}명', hiddenGroupsN: '사용하지 않는 그룹 {{n}}개 숨김(사용자 없음 또는 비활성)', customN: '사용자 지정 {{n}}페이지', on: '켜짐', off: '꺼짐', custom: '사용자 지정',
     accessOf: '사용 가능 페이지 — {{name}} 그룹', colPage: '페이지', colFile: '기존 시스템의 해당 페이지', colDefault: '기본값(기존 메뉴)', colAllowed: '사용 허용', folderOther: '기타', folderCount: '{{on}}/{{total}}개 화면', expandAll: '모든 폴더 펼치기', collapseAll: '모두 접기',
@@ -3920,10 +3940,14 @@ const ko: typeof vi = {
     sectionPeriod: '휴가 기간', sectionReason: '사유 및 인수인계',
     period: '시작일 – 종료일', totalDays: '휴가 일수', totalDaysHint: '정수 또는 0.5만 입력하세요 (최대 366일).',
     reasonSelect: '휴가 유형 선택', otherReason: '메모 / 상세 사유 (선택)', personTakeJob: '업무 인수자',
+    timeFrom: '휴가 시작 시간', timeTo: '휴가 종료 시간', timeRange: '휴가 시작 – 종료 시간', personPick: '업무 인수자 선택', personHint: '사번 또는 이름을 2자 이상 입력하세요 (모든 부서)',
+    friFrom: '금, 토: 시작 시간', friTo: '금, 토: 종료 시간', friHint: '여러 날 휴가 시 선택: 금·토요일은 이 시간을 사용합니다(보통 17:00까지). 요일 그룹별로 신청서가 나뉘며 일요일은 제외됩니다.', friBoth: '금·토요일 시작과 종료 시간을 모두 입력하세요.', friSplit: '{{n}}건으로 분할', halfPick: '기간 중 반일(0.5) 휴가일 — 날짜 선택 후 시간 입력',
+    previewTitle: '일자별 휴가 시간 (추가 전 확인)', previewSwap: '보충 근무일은 대체하는 날 기준입니다.', previewSun: '일요일은 제외됩니다 (보충 근무일 제외).', wd: { 0: '일', 1: '월', 2: '화', 3: '수', 4: '목', 5: '금', 6: '토' },
+    swapPick: '보충 근무일 {{d}}: 어느 날을 대체합니까?', swapLate: '월–목 대체 (월–목 종료 시간)', swapEarly: '금–토 대체 (금–토 종료 시간)',
     approverFour: '본사', approverHint: '결재자를 최소 2명 선택해야 합니다. 선택하면 다음 칸이 나타납니다.',
     from: '시작', to: '종료', days: '일수', handover: '인수자', total: '휴가일',
     draftsEmpty: '임시 저장된 휴가 신청이 없습니다.', submittedEmpty: '해당 기간에 휴가 신청이 없습니다.',
-    err: { totalDays: '일수는 정수 또는 0.5만 가능하며 최대 366일입니다.', personTakeJob: '업무 인수자를 입력하세요.' },
+    err: { totalDays: '일수는 정수 또는 0.5만 가능하며 최대 366일입니다.', personTakeJob: '업무 인수자를 선택하세요.' },
   },
   occ: { women20: { title: '베트남 여성의 날(10월 20일)을 축하합니다', sub: '모든 여성분들이 빛나고 행복하며 성공하시길 바랍니다!', name: '베트남 여성의 날 (10/20)' }, women8: { title: '세계 여성의 날을 축하합니다', sub: '꽃과 미소와 사랑 가득한 하루 되세요!', name: '세계 여성의 날 (3/8)' }, tet: { title: '{{year}} 새해 복 많이 받으세요', sub: '건강과 번영, 모든 소원이 이루어지길 바랍니다!', name: '설날 (뗏)' }, newyear: { title: '{{year}} 새해 복 많이 받으세요', sub: '건강과 성공, 기쁨 가득한 한 해 되세요!', name: '새해' }, liberation: { title: '4월 30일과 5월 1일 노동절을 맞이하며', sub: '가족과 함께 즐거운 연휴 보내세요!', name: '4/30 – 5/1 연휴' }, national: { title: '9월 2일 국경일을 맞이하며', sub: '자랑스러운 베트남 – 뜻깊은 연휴 되세요!', name: '국경일 (9/2)' }, midautumn: { title: '즐거운 중추절 되세요', sub: '보름달 아래 가족이 모이고 아이들은 등불 축제를 즐기길!', name: '중추절' }, xmas: { title: '메리 크리스마스', sub: '따뜻하고 평안한 연말연시 되세요!', name: '크리스마스' } },
   bdm: { saved: '생일 축하 메시지를 저장했습니다.', dirty: '저장하지 않은 변경 사항이 있습니다. "변경 저장"을 눌러 이후 발송에 적용하세요.', reset: '기본 문구 사용', enabled: '매일 오전 7시에 축하 알림 발송', company: '회사 이름({company} 대체)', title: '제목', body: '내용', vars: '사용 가능:', preview: '미리보기', previewNote: '샘플 이름 {{name}}으로 미리 봅니다. 발송 시 {name}은 각 사람의 이름입니다. "기본 문구 사용"을 누르고 저장하면 원래대로 돌아갑니다.', err: { company: '회사 이름은 필수입니다(최대 80자).', title: '제목은 필수입니다(최대 150자).', body: '내용은 필수입니다(최대 4000자).' } },
@@ -3954,10 +3978,16 @@ for (const lng of ['vi', 'en', 'ko'] as const) {
   i18n.addResourceBundle(lng, 'translation', HN_REQ_BUNDLES[lng], true, false)   // màn xem đơn của cơ sở Ninh Bình (Hà Nam)
   i18n.addResourceBundle(lng, 'translation', HN_REQ_FORM_BUNDLES[lng], true, false)   // tạo đơn + duyệt / từ chối đơn HN
   i18n.addResourceBundle(lng, 'translation', HN_ACCOUNTS_BUNDLES[lng], true, false)   // 2026-11-26 [Truong] - quản lý tài khoản + đổi mật khẩu HN
+  i18n.addResourceBundle(lng, 'translation', OJT_BOOK_BUNDLES[lng], true, false)   // Sổ OJT dạng sách lật trang
+  i18n.addResourceBundle(lng, 'translation', FOOD_VOTE_BUNDLES[lng], true, false)   // Bình chọn món ăn hằng tháng (form vote, quản lý, thống kê, băng rôn)
+  i18n.addResourceBundle(lng, 'translation', DEVICES_BUNDLES[lng], true, false)   // Quản lý thiết bị + in tem (trình chỉnh tem trên web)
+  i18n.addResourceBundle(lng, 'translation', ONBOARDING_BUNDLES[lng], true, false)   // Ký 1 lần trên tablet + 7 form NV mới (màn ký, màn HR, mẫu form)
+  i18n.addResourceBundle(lng, 'translation', TRAINING_BUNDLES[lng], true, false)   // Điểm danh buổi đào tạo bằng QR (quét, màn chiếu, quản lý + thống kê phát phiếu)
   i18n.addResourceBundle(lng, 'translation', MONTH_REVIEW_BUNDLES[lng], true, false)   // "Tháng của tôi" + tủ huy hiệu
   i18n.addResourceBundle(lng, 'translation', REC_GRID_BUNDLES[lng], true, false)   // bảng Quản lý CV sửa trực tiếp + trạng thái đọc CV
   i18n.addResourceBundle(lng, 'translation', REC_MAIL_BULK_BUNDLES[lng], true, false)   // gửi mẫu mail cho nhiều CV đã chọn
   i18n.addResourceBundle(lng, 'translation', ACCOUNT_RECLAIM_BUNDLES[lng], true, false)   // màn Thu hồi tài khoản người nghỉ việc (ERP chỉ đọc + CMS)
+  i18n.addResourceBundle(lng, 'translation', FACIAL_DIFF_BUNDLES[lng], true, false)   // màn Lệch dữ liệu máy chấm công (/attendance/facial-diff)
   i18n.addResourceBundle(lng, 'translation', CUSTOMS_RECONCILE_BUNDLES[lng], true, false)   // màn Đối soát tờ khai ECUS ↔ ERP (/customs/reconcile)
   i18n.addResourceBundle(lng, 'translation', CUSTOMS_INVOICE_AI_BUNDLES[lng], true, false)   // màn Đọc invoice bằng AI (/customs/invoice-ai)
   i18n.addResourceBundle(lng, 'translation', PURCHASE_INVOICES_BUNDLES[lng], true, false)   // màn Hoá đơn mua vào (XML) → dòng VAT chứng từ ERP (/customs/purchase-invoices)

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Input, Popconfirm, Radio, Segmented, Spin, Tag, Tooltip } from 'antd'
 import { DownloadOutlined, EditOutlined, FieldTimeOutlined, TranslationOutlined, UnlockOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -426,9 +426,19 @@ export function ScoreSummary({ score, recommendation, rank }: { score?: number |
   )
 }
 
+// Phiên bản ảnh theo hồ sơ: HR đổi / bỏ ảnh thì tăng để mọi ô ảnh của hồ sơ đó (bảng danh sách, lịch PV…) tải lại ngay,
+// không dùng bản trình duyệt đã lưu đệm (trước đây bảng vẫn hiện ảnh cũ nên tưởng lưu ảnh không được).
+const photoVers = new Map<number, number>()
+const photoSubs = new Set<() => void>()
+export function bumpPhoto(id: number) { photoVers.set(id, (photoVers.get(id) ?? 0) + 1); photoSubs.forEach((f) => f()) }
+function usePhotoVer(id: number) {
+  return useSyncExternalStore((cb) => { photoSubs.add(cb); return () => { photoSubs.delete(cb) } }, () => photoVers.get(id) ?? 0)
+}
+
 /** Ảnh chân dung lấy từ CV (dáng ảnh thẻ 3x4); CV không có ảnh riêng thì hiện khung người. */
-export function CandidatePhoto({ id, name, height = 72, version = 0 }: { id: number; name: string; height?: number; version?: number }) {
+export function CandidatePhoto({ id, name, height = 72 }: { id: number; name: string; height?: number; /** Không còn dùng: phiên bản lấy theo bumpPhoto(id) */ version?: number }) {
   const [bad, setBad] = useState(false)
+  const version = usePhotoVer(id)
   useEffect(() => setBad(false), [version])
   const box: React.CSSProperties = { width: Math.round(height * 0.75), height, borderRadius: 6, flex: 'none', border: '1px solid var(--c-border, #e5e7eb)', background: 'var(--c-surface-2, #f3f4f6)' }
   return bad

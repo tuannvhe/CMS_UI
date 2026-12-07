@@ -218,9 +218,11 @@ export const recruit = {
   create: (b: RecruitCreate) => api.post<{ id: number }>('/admin/recruit', form({ ...b, restricted: b.restricted ? 'true' : 'false', nameFromFile: b.nameFromFile ? 'true' : 'false' })).then((r) => r.data),
   replaceCv: (id: number, file: File) => api.post(`/admin/recruit/${id}/cv`, form({ file })).then(() => undefined),
   /** Gửi nhiều hồ sơ cho cùng nhóm người đánh giá; kèm CV qua mail thì mỗi người nhận một thư gộp. */
-  sendMany: (ids: number[], reviewers: string[], dueDays?: number, cvVersion?: 'en' | 'vi' | 'ko', mail?: { cc?: string[] }, dueAt?: string) =>
-    api.post<{ sent: number; failed: { id: number; name: string; reason: string }[]; notes?: { id: number; name: string; reason: string }[] }>('/admin/recruit/send-many', { ids, reviewers, dueDays, dueAt, cvVersion, mailCv: !!mail, cc: mail?.cc }).then((r) => r.data),
-  send: (id: number, reviewers: string[], dueDays?: number, cvVersion?: 'en' | 'vi' | 'ko', mail?: { cc?: string[] }, dueAt?: string) => api.post(`/admin/recruit/${id}/send`, { reviewers, dueDays, dueAt, cvVersion, mailCv: !!mail, cc: mail?.cc }).then(() => undefined),
+  sendMany: (ids: number[], reviewers: string[], dueDays?: number, cvVersion?: 'en' | 'vi' | 'ko', mail?: { cc?: string[]; fileNames?: Record<number, string> }, dueAt?: string) =>
+    api.post<{ sent: number; failed: { id: number; name: string; reason: string }[]; notes?: { id: number; name: string; reason: string }[] }>('/admin/recruit/send-many', { ids, reviewers, dueDays, dueAt, cvVersion, mailCv: !!mail, cc: mail?.cc, fileNames: mail?.fileNames }, { timeout: 290000 }).then((r) => r.data),
+  /** Chuẩn bị sẵn CV đính kèm mail (che lương, nén) cho một hồ sơ trước khi gửi; chạy lần lượt từng hồ sơ để có tiến độ và không bị quá thời gian. */
+  prepareMailCv: (id: number, ver?: 'en' | 'vi' | 'ko') => api.post<{ skip: string | null }>(`/admin/recruit/${id}/cv/prepare-mail`, null, { params: { ver }, timeout: 280000 }).then((r) => r.data),
+  send: (id: number, reviewers: string[], dueDays?: number, cvVersion?: 'en' | 'vi' | 'ko', mail?: { cc?: string[]; fileName?: string }, dueAt?: string) => api.post(`/admin/recruit/${id}/send`, { reviewers, dueDays, dueAt, cvVersion, mailCv: !!mail, cc: mail?.cc, fileName: mail?.fileName }, { timeout: mail ? 120000 : undefined }).then(() => undefined),
   revoke: (id: number, userId: string) => api.post(`/admin/recruit/${id}/revoke`, { userId }).then(() => undefined),
   toSchedule: (id: number) => api.post(`/admin/recruit/${id}/to-schedule`).then(() => undefined),
   /** blacklisted = ứng viên đang trong danh sách đen (vẫn mở lại được, giao diện cảnh báo). */
@@ -290,9 +292,9 @@ export const recruit = {
   changeScreening: (id: number, screeningId: number, decision: ScreenDecision, comment: string | undefined, reason: string) =>
     api.post(`/admin/recruit/${id}/screenings/${screeningId}/change`, { decision, comment, reason }).then(() => undefined),
   decide: (id: number, decision: ScreenDecision, comment?: string) => api.post(`/recruit/${id}/decide`, { decision, comment }).then(() => undefined),
-  schedule: (id: number, b: { startAt: string; location?: string; note?: string; interviewers: string[] }) => api.post<{ id: number }>(`/admin/recruit/${id}/schedule`, b).then((r) => r.data),
+  schedule: (id: number, b: { startAt: string; location?: string; note?: string; interviewers: string[]; cc?: string[] }) => api.post<{ id: number }>(`/admin/recruit/${id}/schedule`, b).then((r) => r.data),
   /** Đặt lịch cùng giờ cho nhiều hồ sơ (tối đa 20): hội đồng nhận một thư gộp kèm các CV. */
-  scheduleMany: (ids: number[], b: { startAt: string; location?: string; note?: string; interviewers: string[] }) =>
+  scheduleMany: (ids: number[], b: { startAt: string; location?: string; note?: string; interviewers: string[]; cc?: string[] }) =>
     api.post<{ scheduled: number; failed: { id: number; name: string; reason: string }[] }>(`/admin/recruit/schedule-many`, { ids, ...b }).then((r) => r.data),
   invite: (interviewId: number, message?: string, cc?: string[]) => api.post(`/admin/recruit/interviews/${interviewId}/invite`, { message, cc }).then(() => undefined),
   addInterviewers: (interviewId: number, interviewers: string[]) => api.post(`/admin/recruit/interviews/${interviewId}/interviewers`, { interviewers }).then(() => undefined),

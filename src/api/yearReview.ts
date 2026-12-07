@@ -1,6 +1,6 @@
 import { api } from './client'
 
-export interface YearReviewStatus { enabled: boolean; open: boolean; year: number; preview: boolean }
+export interface YearReviewStatus { enabled: boolean; open: boolean; year: number; preview: boolean; live?: boolean }
 export interface YearMonthStat { month: number; workHours: number; otHours: number; attendanceBonus: boolean; lateEarly: number }
 
 /** Tổng kết năm của chính người đăng nhập (máy chủ lấy mã nhân viên từ phiên đăng nhập). */
@@ -32,6 +32,9 @@ export interface YearReview {
   badges: string[]
   message: string | null
   messageBy: string | null
+  /** Năm chưa hết: số liệu cộng dồn tới hết ngày này (các tháng chưa chốt công là tạm tính từ bảng công hằng ngày). */
+  asOf?: string | null
+  liveMonths?: number[] | null
 }
 
 export const yearReview = {

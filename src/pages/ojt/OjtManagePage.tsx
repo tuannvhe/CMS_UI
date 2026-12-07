@@ -34,8 +34,10 @@ export default function OjtManagePage() {
   const photos = useOjtAvatars([picked?.id])
   const upload = useMutation({ mutationFn: (f: File) => ojt.importPlans(f), onSuccess: (r) => { setImported(r); setOpenImport(false); refresh() }, onError })
 
+  const [detail, setDetail] = useState(false)
   return (
     <div className="page wide ojt-root">
+      {!detail && <>
       <PageBanner avatar={<SolutionOutlined style={{ fontSize: 28, color: '#fff' }} />} title={t('nav.ojtManage')} subtitle={t('nav.ojtManageDesc')}
         extra={<div className="ojt-mg-actions">
           <Button size="large" type="primary" ghost icon={<UserAddOutlined />} disabled={ready.data !== true} onClick={() => setOpenCreate(true)}>{t('ojt.create')}</Button>
@@ -47,6 +49,7 @@ export default function OjtManagePage() {
       {last && (last.approvers.length > 0
         ? <Alert style={{ marginBottom: 14 }} type="success" showIcon closable onClose={() => setLast(null)} message={t('ojt.notified', { n: last.approvers.length, ids: last.approvers.join(', ') })} />
         : <Alert style={{ marginBottom: 14 }} type="warning" showIcon closable onClose={() => setLast(null)} message={t('ojt.noLeaderCreated')} />)}
+      </>}
       <Modal open={openCreate} onCancel={() => setOpenCreate(false)} footer={null} width={560} destroyOnHidden centered title={null} className="ojt-mg-modal">
         <header className="ojt-mg-head">
           <span className="ojt-mg-ic"><UserAddOutlined /></span>
@@ -100,7 +103,7 @@ export default function OjtManagePage() {
           </>
         )}
       </Modal>
-      {ready.data === true && <OjtOverview manage />}
+      {ready.data === true && <OjtOverview manage onDetail={setDetail} />}
     </div>
   )
 }

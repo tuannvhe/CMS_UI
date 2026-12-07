@@ -1,3 +1,4 @@
+import dayjs from 'dayjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Button, Result, Spin, message } from 'antd'
@@ -50,6 +51,7 @@ function buildSlides(d: YearReview, t: TFunction, lang: string, avatar: ReactNod
         <div className="yr-pop">{avatar}</div>
         <h1 className="yr-big yr-up">{t('yr.intro.hi', { name: given })}</h1>
         <p className="yr-sub yr-up2">{t('yr.intro.line', { year: d.year })}</p>
+        {d.asOf && <p className="yr-sub yr-up3 yr-asof">{t('yr.asOf', { d: dayjs(d.asOf).format('DD/MM/YYYY'), m: (d.liveMonths ?? []).join(', ') })}</p>}
       </>
     ),
   })

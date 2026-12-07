@@ -5,6 +5,7 @@ import { AccountInfo } from '../components/AccountInfo'
 import { OccasionBanner } from '../components/OccasionBanner'
 import { YearReviewBanner } from './yearReview/YearReviewBanner'
 import { MonthReviewBanner } from './yearReview/MonthReviewBanner'
+import { FoodVoteBanner } from './meals/FoodVoteBanner'
 import { usePageTab } from '../components/PageTabs'
 import { useAuth } from '../auth/AuthContext'
 import { HomeBottom, HomeTop } from '../components/landing/HomeInternal'
@@ -51,6 +52,7 @@ export default function HomePage() {
           <div className="home-pills">
             <YearReviewBanner />
             <MonthReviewBanner />
+            <FoodVoteBanner />
           </div>
         )}
         {/* Thông báo, vinh danh, sinh nhật lên đầu; banner công ty chuyển xuống dưới */}

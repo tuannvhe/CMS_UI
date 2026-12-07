@@ -4,6 +4,8 @@ export const YEAR_REVIEW_BUNDLES = {
     yr: {
       banner: 'Năm {{year}} của bạn đã sẵn sàng! Xem lại hành trình một năm cùng VINATECH.',
       bannerPreview: 'Xem trước "Năm {{year}} của tôi" (nhân viên chưa thấy)',
+      bannerLive: 'Năm {{year}} của bạn tới hôm nay ({{d}}): ngày công, tăng ca, ca đêm cộng dồn mỗi ngày.',
+      asOf: 'Số liệu cộng dồn tới hết ngày {{d}}. Tháng {{m}} chưa chốt công nên là tạm tính.',
       open: 'Xem ngay',
       title: 'Năm {{year}} của tôi',
       tapHint: 'Chạm để xem tiếp',
@@ -41,6 +43,8 @@ export const YEAR_REVIEW_BUNDLES = {
     yr: {
       banner: 'Your {{year}} in review is ready! Look back at your year with VINATECH.',
       bannerPreview: 'Preview "My {{year}}" (not visible to employees yet)',
+      bannerLive: 'Your {{year}} so far ({{d}}): work days, overtime and night shifts added up every day.',
+      asOf: 'Totals up to {{d}}. Month {{m}} is not closed yet, so those numbers are provisional.',
       open: 'Open',
       title: 'My {{year}}',
       tapHint: 'Tap to continue',
@@ -78,6 +82,8 @@ export const YEAR_REVIEW_BUNDLES = {
     yr: {
       banner: '나의 {{year}}년 결산이 준비되었습니다! VINATECH와 함께한 한 해를 돌아보세요.',
       bannerPreview: '"나의 {{year}}년" 미리보기 (직원에게는 아직 공개되지 않음)',
+      bannerLive: '오늘({{d}})까지의 나의 {{year}}년: 근무일, 잔업, 야간 근무가 매일 누적됩니다.',
+      asOf: '{{d}}까지 누적된 수치입니다. {{m}}월은 아직 근태 마감 전이라 잠정치입니다.',
       open: '보기',
       title: '나의 {{year}}년',
       tapHint: '탭하여 계속',

@@ -14,7 +14,7 @@ import { SqlNotReady } from '../../components/SqlNotReady'
 import { useAuth } from '../../auth/AuthContext'
 import { useToast } from '../../hooks/useToast'
 import { printEvaluation } from './RecruitPrint'
-import { CandidatePhoto, CvPane, evalUntil, EditEvaluationButton, ExtendEvalButton, isRecruitLead, isResultEditor, resTone, ScoreAverageBox, PanelScoreList, ScoreLine, ScoreSummary, ScoreTag, UnlockButton } from './RecruitCommon'
+import { bumpPhoto, CandidatePhoto, CvPane, evalUntil, EditEvaluationButton, ExtendEvalButton, isRecruitLead, isResultEditor, resTone, ScoreAverageBox, PanelScoreList, ScoreLine, ScoreSummary, ScoreTag, UnlockButton } from './RecruitCommon'
 import { RecruitBulkModal } from './RecruitBulkModal'
 import { PhotoPasteButton } from './RecruitPhotoPaste'
 import { CcGroupsModal, PickGroups } from './RecruitCcGroups'
@@ -30,6 +30,7 @@ import { RecruitExportMenu } from './RecruitSummaryCard'
 import { findDuplicates } from './recruitDuplicates'
 import { applyFilter, loadDefaultFilter, RecruitFilterPanel, type RecFilter } from './RecruitFilterPanel'
 import { useResizableColumns } from '../../components/ResizableColumns'
+import { usePinnedColumns } from '../../components/PinnedColumns'
 import { ApplicantProfileBlock, ScreeningChangeButton } from './RecruitProfile'
 import { AgeCell, AiAllButton, BackfillButton, RereadPickedButton, byExperienceThenAge, CvDetailBlock, CvFactsInfo, EduCell, ExpCell } from './RecruitCvFacts'
 import { foldFilter } from '../../utils/search'
@@ -62,8 +63,9 @@ export default function RecruitPage() {
   const [reviewers, setReviewers] = useState<string[]>([])
   const [dueAt, setDueAt] = useState<Dayjs | null>(null)
   useEffect(() => { if (sending) setDueAt(defaultDueAt()) }, [sending])   // mở màn gửi: hạn mặc định sau 2 ngày, 17:00
-  const [cvVer, setCvVer] = useState<'en' | 'vi' | 'ko'>('vi')
+  const [cvVer, setCvVer] = useState<'en' | 'vi' | 'ko'>('en')
   const [mailCv, setMailCv] = useState(true)
+  const [fileName, setFileName] = useState('')   // tên file CV đính kèm HR sửa tay (trống = mặc định "1. Họ tên - Vị trí")
   const [sendCc, setSendCc] = useState<string[]>([])
   const [userQ, setUserQ] = useState('')
   const dUserQ = useDebouncedValue(userQ)   // chỉ gọi API khi ngừng gõ
@@ -76,6 +78,7 @@ export default function RecruitPage() {
   const [where, setWhere] = useState('')
   const [ivNote, setIvNote] = useState('')
   const [panelIds, setPanelIds] = useState<string[]>([])
+  const [schedCc, setSchedCc] = useState<string[]>([])   // CC nội bộ khi đặt lịch: thư riêng báo lịch + hội đồng
   const [panelQ, setPanelQ] = useState('')
   const dPanelQ = useDebouncedValue(panelQ)   // chỉ gọi API khi ngừng gõ
   const [finalizing, setFinalizing] = useState<FinalResult | null>(null)
@@ -117,7 +120,7 @@ export default function RecruitPage() {
   const panelUsers = useQuery({ queryKey: ['recruit', 'users', dPanelQ], queryFn: () => recruit.users(dPanelQ), enabled: scheduling && dPanelQ.trim().length >= 2 })
   const addUsers = useQuery({ queryKey: ['recruit', 'users', dAddQ], queryFn: () => recruit.users(dAddQ), enabled: addingTo !== null && dAddQ.trim().length >= 2 })
   const users = useQuery({ queryKey: ['recruit', 'users', dUserQ], queryFn: () => recruit.users(dUserQ), enabled: sending && dUserQ.trim().length >= 2 })
-  const ccUsers = useQuery({ queryKey: ['recruit', 'users', dCcQ], queryFn: () => recruit.users(dCcQ), enabled: (inviting !== null || sending) && dCcQ.trim().length >= 2 && !dCcQ.includes('@') })
+  const ccUsers = useQuery({ queryKey: ['recruit', 'users', dCcQ], queryFn: () => recruit.users(dCcQ), enabled: (inviting !== null || sending || scheduling) && dCcQ.trim().length >= 2 && !dCcQ.includes('@') })
 
   const done = (text: string) => () => { msg.success(text); refresh() }
   const onError = (e: unknown) => msg.error(errText(e))
@@ -130,8 +133,8 @@ export default function RecruitPage() {
   const importOp = useMutation({ mutationFn: (f: File) => recruit.importOp(f), onSuccess: (r) => { setImportRes(r); setImportFile(null); refresh() }, onError })
   const replace = useMutation({ mutationFn: (f: File) => recruit.replaceCv(openId!, f), onSuccess: done(t('rec.cvSaved')), onError })
   const send = useMutation({
-    mutationFn: () => recruit.send(openId!, reviewers, undefined, lookups.data?.translateCv ? cvVer : undefined, mailCv && lookups.data?.maskSalary ? { cc: sendCc } : undefined, dueAt?.format(DUE_AT_FORMAT)),
-    onSuccess: () => { msg.success(t('rec.sent')); setSending(false); setReviewers([]); setMailCv(true); setSendCc([]); refresh() }, onError,
+    mutationFn: () => recruit.send(openId!, reviewers, undefined, lookups.data?.translateCv ? cvVer : undefined, mailCv && lookups.data?.maskSalary ? { cc: sendCc, fileName: fileName.trim() || undefined } : undefined, dueAt?.format(DUE_AT_FORMAT)),
+    onSuccess: () => { msg.success(t('rec.sent')); setSending(false); setReviewers([]); setMailCv(true); setSendCc([]); setFileName(''); refresh() }, onError,
   })
   const revoke = useMutation({ mutationFn: (uid: string) => recruit.revoke(openId!, uid), onSuccess: done(t('rec.revoked')), onError })
   const skipSend = useMutation({ mutationFn: () => recruit.toSchedule(openId!), onSuccess: done(t('usr.saved')), onError })
@@ -146,8 +149,8 @@ export default function RecruitPage() {
     onSuccess: () => { setDeclining(false); setDeclineNote(''); done(t('usr.saved'))() }, onError,
   })
   const schedule = useMutation({
-    mutationFn: () => recruit.schedule(openId!, { startAt: when!.format('YYYY-MM-DDTHH:mm:ss'), location: where.trim() || undefined, note: ivNote.trim() || undefined, interviewers: panelIds }),
-    onSuccess: () => { msg.success(t('rec.scheduledOk')); setScheduling(false); setWhen(null); setWhere(''); setIvNote(''); setPanelIds([]); refresh() }, onError,
+    mutationFn: () => recruit.schedule(openId!, { startAt: when!.format('YYYY-MM-DDTHH:mm:ss'), location: where.trim() || undefined, note: ivNote.trim() || undefined, interviewers: panelIds, cc: schedCc.length ? schedCc : undefined }),
+    onSuccess: () => { msg.success(t('rec.scheduledOk')); setScheduling(false); setWhen(null); setWhere(''); setIvNote(''); setPanelIds([]); setSchedCc([]); setCcQ(''); refresh() }, onError,
   })
   const invite = useMutation({
     mutationFn: () => recruit.invite(inviting!, inviteMsg.trim() || undefined, cc.length ? cc : undefined),
@@ -189,11 +192,11 @@ export default function RecruitPage() {
   const [photoV, setPhotoV] = useState(0)
   const putPhoto = useMutation({
     mutationFn: (v: { id: number; f: File }) => recruit.putPhoto(v.id, v.f),
-    onSuccess: () => { msg.success(t('usr.saved')); setPhotoV((n) => n + 1); refresh() }, onError,
+    onSuccess: (_, v) => { msg.success(t('usr.saved')); setPhotoV((n) => n + 1); bumpPhoto(v.id); refresh() }, onError,
   })
   const delPhoto = useMutation({
     mutationFn: (id: number) => recruit.deletePhoto(id),
-    onSuccess: () => { msg.success(t('usr.saved')); setPhotoV((n) => n + 1) }, onError,
+    onSuccess: (_, id) => { msg.success(t('usr.saved')); setPhotoV((n) => n + 1); bumpPhoto(id) }, onError,
   })
   const merge = useMutation({
     mutationFn: (v: { id: number; dupId: number }) => recruit.merge(v.id, v.dupId),
@@ -208,7 +211,7 @@ export default function RecruitPage() {
   const closed = (a: RecruitApplication) => ['screen_fail', 'withdrawn', 'pass', 'fail', 'offer_declined'].includes(a.status)
   /** Vòng đã điểm danh có mặt: sự kiện "attended" ghi chú bắt đầu bằng "V{vòng}". */
   const attendedRound = (round: number) => (detail.data?.events ?? []).some((e) => e.kind === 'attended' && (e.note ?? '').split(' ')[0] === `V${round}`)
-  const ccEmails = (xs: string[]) => [...new Set(xs.map((x) => x.trim().toLowerCase()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))].slice(0, 30)
+  const ccEmails = (xs: string[]) => [...new Set(xs.map((x) => x.replace(/^.*<([^<>]+)>.*$/, '$1').replace(/[<>]/g, '').trim().toLowerCase()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))].slice(0, 30)
   const IV_COLOR: Record<RecruitInterview['status'], string> = { planned: 'blue', done: 'green', cancelled: 'default', no_show: 'red' }
   const ivTime = (v: string) => new Date(v).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
 
@@ -259,8 +262,8 @@ export default function RecruitPage() {
   const txt = (v?: string | null) => (v ? <span style={{ whiteSpace: 'pre-wrap' }}>{v}</span> : <span className="cell-muted">—</span>)
   const ymd = (v?: string | null) => (v ? <span>{dayjs(v).format('DD/MM/YYYY')}</span> : <span className="cell-muted">—</span>)
   const columns: ColumnsType<RecruitApplication> = [
-    { title: t('rec.fullName'), width: 250, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'name'), render: (_: unknown, r) => g.open(r.id, 'name') ? <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{r.hasFile && <CandidatePhoto id={r.id} name={r.fullName} height={56} />}<div style={{ flex: 1, display: 'grid', gap: 4 }}><GridCell g={g} app={r} field="fullName" /><GridCell g={g} app={r} field="phone" placeholder={t('rg.phone')} /></div></div> : <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>{r.hasFile && <CandidatePhoto id={r.id} name={r.fullName} height={56} />}<span><b>{r.fullName}</b>{r.restricted && <Tag color="red" style={{ marginLeft: 6 }}>{t('rec.restricted')}</Tag>}{dups.get(r.id) && <Tag color="orange" style={{ marginLeft: 6, cursor: 'pointer' }} title={t('rec.dup.tagHint', { ids: dups.get(r.id)!.ids.map((i) => '#' + i).join(', ') })} onClick={() => setFilter((f) => ({ ...f, dupOnly: true }))}>{t('rec.dup.tag', { reasons: dups.get(r.id)!.reasons.map((x) => t(`rec.dup.r.${x}`)).join(' / ') })}</Tag>}<div className="cell-muted">{r.phone ?? ''}</div></span></div> },
-    { title: t('rec.position'), width: 240, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'pos'), render: (_: unknown, r) => g.open(r.id, 'pos') ? <div style={{ display: 'grid', gap: 4 }}><GridCell g={g} app={r} field="position" placeholder={t('rg.position')} /><GridCell g={g} app={r} field="department" kind="select" options={deptOpts} placeholder={t('rg.department')} /><GridCell g={g} app={r} field="factory" kind="select" options={facOpts} placeholder={t('rg.factory')} /></div> : <span><b className="rec-pos">{trData(r.position)}</b><div className="cell-muted">{[r.department, r.factory].filter(Boolean).join(' · ')}</div></span> },
+    { title: t('rec.fullName'), key: 'name', width: 250, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'name'), render: (_: unknown, r) => g.open(r.id, 'name') ? <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{r.hasFile && <CandidatePhoto id={r.id} name={r.fullName} height={56} />}<div style={{ flex: 1, display: 'grid', gap: 4 }}><GridCell g={g} app={r} field="fullName" /><GridCell g={g} app={r} field="phone" placeholder={t('rg.phone')} /></div></div> : <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>{r.hasFile && <CandidatePhoto id={r.id} name={r.fullName} height={56} />}<span><b>{r.fullName}</b>{r.restricted && <Tag color="red" style={{ marginLeft: 6 }}>{t('rec.restricted')}</Tag>}{dups.get(r.id) && <Tag color="orange" style={{ marginLeft: 6, cursor: 'pointer' }} title={t('rec.dup.tagHint', { ids: dups.get(r.id)!.ids.map((i) => '#' + i).join(', ') })} onClick={() => setFilter((f) => ({ ...f, dupOnly: true }))}>{t('rec.dup.tag', { reasons: dups.get(r.id)!.reasons.map((x) => t(`rec.dup.r.${x}`)).join(' / ') })}</Tag>}<div className="cell-muted">{r.phone ?? ''}</div></span></div> },
+    { title: t('rec.position'), key: 'pos', width: 240, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'pos'), render: (_: unknown, r) => g.open(r.id, 'pos') ? <div style={{ display: 'grid', gap: 4 }}><GridCell g={g} app={r} field="position" placeholder={t('rg.position')} /><GridCell g={g} app={r} field="department" kind="select" options={deptOpts} placeholder={t('rg.department')} /><GridCell g={g} app={r} field="factory" kind="select" options={facOpts} placeholder={t('rg.factory')} /></div> : <span><b className="rec-pos">{trData(r.position)}</b><div className="cell-muted">{[r.department, r.factory].filter(Boolean).join(' · ')}</div></span> },
     { title: t('rec.level'), dataIndex: 'level', width: 100, render: (v: RecruitLevel) => <Tag color={v === 'op' ? 'blue' : 'purple'} title={t(`rec.lv.${v}`)}>{v === 'op' ? 'OP' : 'Staff+'}</Tag> },
     ...(cvFacts ? [
       { title: t('rec.cvf.exp'), key: 'exp', width: 140, sorter: (a: RecruitApplication, b: RecruitApplication) => (a.expMonths ?? -1) - (b.expMonths ?? -1), onCell: (r: RecruitApplication) => g.cellProps(r.id, 'exp'), render: (_: unknown, r: RecruitApplication) => g.open(r.id, 'exp') ? <GridCell g={g} app={r} field="expMonths" kind="years" min={0} max={50} /> : <ExpCell app={r} /> },
@@ -271,7 +274,7 @@ export default function RecruitPage() {
     { title: t('rg.email'), key: 'email', width: 200, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'email'), render: (_: unknown, r: RecruitApplication) => g.open(r.id, 'email') ? <GridCell g={g} app={r} field="email" /> : txt(r.email) },
     ...(g.profileOn ? [
       { title: t('rec.pf.gender'), key: 'gender', width: 110, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'gender'), render: (_: unknown, r: RecruitApplication) => g.open(r.id, 'gender') ? <GridCell g={g} app={r} field="gender" kind="select" options={genderOptions(t)} /> : txt(pfOf(r)?.gender ? t(`rec.pf.g.${pfOf(r)!.gender}`) : null) },
-      { title: t('rec.pf.birthDate'), key: 'birthDate', width: 140, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'birthDate'), render: (_: unknown, r: RecruitApplication) => g.open(r.id, 'birthDate') ? <GridCell g={g} app={r} field="birthDate" kind="date" /> : ymd(pfOf(r)?.birthDate) },
+      // Cột "Ngày tháng năm sinh" bỏ khỏi bảng (03/12/2026): đã có cột Năm sinh; ngày sinh đầy đủ vẫn sửa trong hồ sơ ứng viên
       { title: t('rec.pf.address'), key: 'address', width: 220, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'address'), render: (_: unknown, r: RecruitApplication) => g.open(r.id, 'address') ? <GridCell g={g} app={r} field="address" kind="textarea" /> : txt(pfOf(r)?.address) },
       { title: t('rec.pf.major'), key: 'major', width: 170, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'major'), render: (_: unknown, r: RecruitApplication) => g.open(r.id, 'major') ? <GridCell g={g} app={r} field="major" /> : txt(pfOf(r)?.major) },
       { title: t('rec.pf.languages'), key: 'languages', width: 180, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'languages'), render: (_: unknown, r: RecruitApplication) => g.open(r.id, 'languages') ? <GridCell g={g} app={r} field="languages" placeholder={t('rec.pf.languagesPh')} /> : txt(pfOf(r)?.languages) },
@@ -287,6 +290,8 @@ export default function RecruitPage() {
   ]
 
   const resizable = useResizableColumns('recruit.list', columns)
+  // Ghim cột kiểu Excel (mặc định ghim Họ tên); gọi sau useResizableColumns để khớp cách nhận diện cột
+  const pinned = usePinnedColumns('recruit.list', resizable.columns, ['name'])
   const [view, setView] = useState<View>('list')
   const identity = lookups.data?.identity
   const onboarding = !!lookups.data?.onboarding
@@ -307,7 +312,8 @@ export default function RecruitPage() {
           <div className={batchesOn ? 'rec-split' : undefined}>
           {batchesOn && <BatchTree batches={batchList} total={everyItems.length} unassigned={everyItems.filter((r) => r.batchId == null).length} selected={node} onSelect={(id) => { setNode(id); setPicked([]) }} />}
           <DataTable<RecruitApplication>
-            className="rec-list" rowKey="id" loading={q.isLoading} columns={resizable.columns} components={resizable.components} dataSource={shown} pagination={{ pageSize: 20, showSizeChanger: false }}
+            className="rec-list" rowKey="id" loading={q.isLoading} columns={pinned.columns} components={resizable.components} dataSource={shown} pagination={{ pageSize: 20, showSizeChanger: false }}
+            scroll={{ x: 'max-content', y: 'calc(100vh - 330px)' }}
             rowSelection={{ selectedRowKeys: picked, onChange: (k) => setPicked(k as number[]), preserveSelectedRowKeys: true }}
             locale={{ emptyText: q.isError ? t('usr.err.generic') : t('rec.empty') }}
             toolbar={(
@@ -581,6 +587,16 @@ export default function RecruitPage() {
               notFoundContent={panelQ.trim().length < 2 ? t('rec.typeMore') : null}
               options={(panelUsers.data ?? []).map((u) => ({ value: u.userId, label: `${u.fullName} (${u.userId})` }))} />
           </Form.Item>
+          <Form.Item label={t('rec.ccLabel')} extra={t('rec.ccHint')}>
+            <Select mode="tags" showSearch filterOption={false} value={schedCc} onChange={(v: string[]) => setSchedCc(ccEmails(v))} onSearch={setCcQ} tokenSeparators={[',', ';', ' ']} placeholder={t('rec.ccPh')}
+              notFoundContent={null}
+              options={(ccUsers.data ?? []).filter((u) => u.email).map((u) => ({ value: u.email!.toLowerCase(), label: `${u.fullName} <${u.email}>` }))} />
+          </Form.Item>
+          <Space wrap style={{ marginBottom: 12 }}>
+            {(lookups.data?.ccGroups ?? []).length > 0 && <span className="cell-muted">{t('rec.ccGroups')}</span>}
+            {(lookups.data?.ccGroups ?? []).map((g) => <Button key={g.name} size="small" onClick={() => setSchedCc(ccEmails([...schedCc, ...g.emails]))}>{g.name} ({g.emails.length})</Button>)}
+            <Button size="small" type="link" onClick={() => setManagingCc(true)}>{schedCc.length > 0 ? t('rec.ccSaveAsGroup') : t('rec.ccManage')}</Button>
+          </Space>
                     <Form.Item label={t('rec.note')}><Input.TextArea rows={2} maxLength={1000} value={ivNote} onChange={(e) => setIvNote(e.target.value)} /></Form.Item>
         </Form>
       </AppModal>
@@ -632,7 +648,7 @@ export default function RecruitPage() {
         </Form>
       </AppModal>
 
-      <CcGroupsModal open={managingCc} onClose={() => setManagingCc(false)} groups={lookups.data?.ccGroups ?? []} seed={cc} departments={lookups.data?.departments ?? []} />
+      <CcGroupsModal open={managingCc} onClose={() => setManagingCc(false)} groups={lookups.data?.ccGroups ?? []} seed={scheduling ? schedCc : cc} departments={lookups.data?.departments ?? []} />
 
       <AppModal open={sending} onClose={() => setSending(false)} size="md" icon={<SendOutlined />} title={t('rec.send')} subtitle={t('rec.sendHint')} okText={t('rec.send')} okDisabled={reviewers.length === 0 || !dueAt} okLoading={send.isPending} onOk={() => send.mutate()}>
         <Form layout="vertical">
@@ -650,6 +666,11 @@ export default function RecruitPage() {
           <Button size="small" type="link" style={{ paddingLeft: 0, marginBottom: 8 }} onClick={() => setManagingCc(true)}>{t('rec.ccManage')}</Button>
           <Form.Item label={t('rec.dueAt')} required extra={t('rec.dueAtHint')}><DatePicker showTime={{ format: 'HH:mm', minuteStep: 15 }} format="DD/MM/YYYY HH:mm" value={dueAt} onChange={setDueAt} disabledDate={(d) => d.isBefore(dayjs(), 'day') || d.isAfter(dayjs().add(30, 'day'), 'day')} style={{ width: '100%' }} /></Form.Item>
           <Form.Item label={t('rec.cvx.sendVer')} extra={t('rec.cvx.sendVerHint')}><Select value={cvVer} onChange={setCvVer} options={[{ value: 'vi', label: t('rec.cvx.verVi') }, ...(lookups.data?.translateCv ? [{ value: 'en' as const, label: t('rec.cvx.verEn') }, { value: 'ko' as const, label: t('rec.cvx.verKo', { defaultValue: 'Tiếng Hàn (bản dịch, đã che lương)' }) }] : [])]} /></Form.Item>
+          {app && mailCv && !!lookups.data?.maskSalary && (
+            <Form.Item label={t('rec.cvx.fileName', { defaultValue: 'Tên file CV đính kèm' })} extra={t('rec.cvx.fileNameHint', { defaultValue: 'Tên file CV đính kèm trong thư. Mặc định: số thứ tự trong bảng ứng viên của thư. Tên ứng viên - vị trí. Có thể sửa.' })}>
+              <Input value={fileName} onChange={(e) => setFileName(e.target.value)} maxLength={120} placeholder={`1. ${app.fullName} - ${app.position}.pdf`} allowClear />
+            </Form.Item>
+          )}
           <Form.Item extra={lookups.data?.maskSalary ? t('rec.cvx.mailCvHint') : t('rec.cvx.maskOffHint2')}><Checkbox checked={mailCv && !!lookups.data?.maskSalary} disabled={!lookups.data?.maskSalary} onChange={(e) => setMailCv(e.target.checked)}>{t('rec.cvx.mailCv')}</Checkbox></Form.Item>
         </Form>
       </AppModal>

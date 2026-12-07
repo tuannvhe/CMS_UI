@@ -16,6 +16,7 @@ import { HnLeftRail, HnWorkspaceSidebar } from './HnNav'
 import { OccasionDecor } from '../components/OccasionDecor'
 import { FloatingHScroll } from '../components/FloatingHScroll'
 import { PushRequiredGate } from '../components/PushRequiredGate'
+import { FoodVoteGate, useFoodVoteLock } from '../pages/meals/FoodVoteGate'
 import { UserPanel } from './UserPanel'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 
@@ -40,6 +41,9 @@ export default function AppShell() {
   const pwPath = isHn ? '/hn/change-password' : '/settings/security'
   const mustChange = !!user?.mustChangePassword && pathname !== pwPath
   const mainRef = useRef<HTMLElement>(null)
+  // Bình chọn món ăn bắt buộc (2026-12-02): chưa vote thì khoá mọi màn khác (không vào được, menu / thanh trên / Ctrl+K bị chặn) cho tới khi gửi phiếu
+  const onVotePage = pathname.startsWith('/meals/vote') || pathname.startsWith('/training/scan')   // trang quét QR đào tạo cũng không bị khoá (điểm danh có giờ)
+  const voteLock = useFoodVoteLock(!isHn && !!user?.userId && !mustChange && pathname !== '/settings/security')
 
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -55,16 +59,16 @@ export default function AppShell() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setPaletteOpen(true)
+        if (!voteLock) setPaletteOpen(true)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [voteLock])
 
   return (
     <>
-      <div className={`app-shell${sideHidden ? ' side-hidden' : ''}`}>
+      <div className={`app-shell${sideHidden ? ' side-hidden' : ''}${voteLock ? ' fv-locked' : ''}`}>
         <header className="app-mobilebar">
           <button type="button" className="rail-btn" aria-label={t('common.menu')} onClick={() => setDrawerOpen(true)}><MenuOutlined /></button>
           <strong style={{ flex: 1, fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(page.labelKey)}</strong>
@@ -84,7 +88,7 @@ export default function AppShell() {
         </button>
 
         <main className="app-main" ref={mainRef}>
-          {mustChange ? <Navigate to={pwPath} replace /> : blocked ? <Navigate to={siteHome(user)} replace /> : <Outlet />}
+          {mustChange ? <Navigate to={pwPath} replace /> : blocked ? <Navigate to={siteHome(user)} replace /> : voteLock && !onVotePage ? null : <Outlet />}
         </main>
 
 
@@ -94,6 +98,7 @@ export default function AppShell() {
         <FloatingHScroll />
         {/* Thông báo đẩy bắt buộc (2026-11-26): chưa cho phép thì chặn bằng hộp thoại hướng dẫn; không chặn trang đổi mật khẩu bắt buộc */}
         {!isHn && !mustChange && pathname !== '/settings/security' && <PushRequiredGate />}
+        {!isHn && !mustChange && pathname !== '/settings/security' && !onVotePage && <FoodVoteGate />}
       </div>
 
       <Drawer

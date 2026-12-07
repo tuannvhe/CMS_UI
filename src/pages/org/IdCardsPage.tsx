@@ -6,6 +6,7 @@ import dayjs from 'dayjs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { FilterTable } from '../../components/DataTable'
+import { usePinnedColumns } from '../../components/PinnedColumns'
 import { PageBanner } from '../../components/PageBanner'
 import { SqlNotReady } from '../../components/SqlNotReady'
 import { useToast } from '../../hooks/useToast'
@@ -639,6 +640,9 @@ export default function IdCardsPage() {
       ),
     },
   ]
+  // Ghim cột kiểu Excel (bấm biểu tượng ghim ở tiêu đề); mặc định ghim Ảnh, Mã NV, Họ tên
+  const pinnedList = usePinnedColumns('idcards.list', cc.decorate(listCols), ['photo', 'employeeId', 'fullName'])
+
 
   return (
     <div className="page wide idc-page">
@@ -792,7 +796,7 @@ export default function IdCardsPage() {
             <IdCardExportModal open={exportOpen} count={list.data?.length ?? 0} loading={exportXlsx.isPending} onClose={() => setExportOpen(false)} onExport={(columns, photos) => exportXlsx.mutate({ columns, photos })} />
             <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, margin: '6px 0' }}>{t('idc.cc.hint')}</Typography.Text>
             {cc.menu}
-            <FilterTable<IdCardRow> size="small" rowKey="id" loading={list.isLoading} dataSource={list.data ?? []} columns={cc.decorate(listCols)} scroll={{ x: 3900 }}
+            <FilterTable<IdCardRow> size="small" rowKey="id" loading={list.isLoading} dataSource={list.data ?? []} columns={pinnedList.columns} scroll={{ x: 3900, y: 'calc(100vh - 320px)' }} sticky
               pagination={{ pageSize: 50, showSizeChanger: false, showTotal: (n) => t('idc.total', { n }) }} />
             {list.error && <Alert style={{ marginTop: 12 }} type="error" showIcon message={errText(list.error)} />}
             <AppModal open={!!assigned} onClose={() => setAssigned(null)} size="sm" icon={<CheckCircleOutlined />} title={t('idc.assignedTitle', { n: assigned?.length ?? 0 })}

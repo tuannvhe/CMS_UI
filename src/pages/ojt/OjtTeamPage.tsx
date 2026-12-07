@@ -1,42 +1,43 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import dayjs from 'dayjs'
 import 'dayjs/locale/vi'
 import './ojt.css'
-import { Alert, Button, Card, DatePicker, Empty, Input, Modal, Popconfirm, Progress, Segmented, Select, Skeleton, Table, Tabs, Tag } from 'antd'
-import { CheckCircleOutlined, DownloadOutlined, PlayCircleOutlined, TeamOutlined, UserDeleteOutlined, WarningOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, DatePicker, Empty, Input, Popconfirm, Progress, Segmented, Select, Skeleton, Table, Tag } from 'antd'
+import { ArrowLeftOutlined, CalendarOutlined, CheckCircleOutlined, ReadOutlined, SafetyCertificateOutlined, DownloadOutlined, PlayCircleOutlined, TeamOutlined, UserDeleteOutlined, WarningOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { PageBanner } from '../../components/PageBanner'
+import { PageTabs, usePageTab } from '../../components/PageTabs'
 import { useAuth } from '../../auth/AuthContext'
 import { useToast } from '../../hooks/useToast'
 import { adminError } from '../../api/userAdmin'
-import { ojt, type OjtDay, type OjtRow } from '../../api/ojt'
+import { ojt, type OjtRow } from '../../api/ojt'
 import { ConclusionTag, FinalPanel, WeeksPanel } from './OjtReviews'
-import { MentorNote, OjtDayCard } from './OjtDayCard'
+import { OjtBook } from './OjtBook'
 import { OjtAvatar, OjtStatusTag, PersonSelect, dmy, useOjtAvatars } from './OjtCommon'
 import { foldFilter, foldText } from '../../utils/search'
 import { useDebouncedValue } from '../../hooks/useDebounce'
 
-function NoteBox({ planId, day }: { planId: number; day: OjtDay }) {
+/** `readOnly` (màn Lập kế hoạch của HR): chỉ xem, không phân/đổi/gỡ mentor, không nhận xét, chấm điểm hay kết luận. */
+/** Ba tab của trang người OJT: có biểu tượng, chữ lớn, tab đang chọn nổi bật bằng màu chủ đạo. */
+function PpTabs({ value, onChange, dotWeeks }: { value: 'book' | 'weeks' | 'final'; onChange: (v: 'book' | 'weeks' | 'final') => void; dotWeeks?: boolean }) {
   const { t } = useTranslation()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const [text, setText] = useState(day.log?.mentorNote ?? '')
-  const save = useMutation({
-    mutationFn: () => ojt.note(planId, day.date, text),
-    onSuccess: () => { toast.success(t('ojt.noteSaved')); qc.invalidateQueries({ queryKey: ['ojt-detail', planId] }) },
-    onError: (e) => { const { detail, code } = adminError(e); toast.error(t(`ojt.err.${detail || code}`, { defaultValue: t('ojt.err.generic') })) },
-  })
+  const items: { k: 'book' | 'weeks' | 'final'; icon: React.ReactNode; label: string }[] = [
+    { k: 'book', icon: <ReadOutlined />, label: t('ojt.book.tab') },
+    { k: 'weeks', icon: <CalendarOutlined />, label: t('ojt.tabWeeks') },
+    { k: 'final', icon: <SafetyCertificateOutlined />, label: t('ojt.tabFinal') },
+  ]
   return (
-    <div className="ojt-note ojt-note-edit">
-      <label>{t('ojt.mentorNote')}</label>
-      <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} maxLength={1000} showCount value={text} onChange={(e) => setText(e.target.value)} placeholder={t('ojt.notePh')} />
-      <Button size="small" type="primary" style={{ marginTop: 8 }} loading={save.isPending} disabled={text === (day.log?.mentorNote ?? '')} onClick={() => save.mutate()}>{t('ojt.noteSave')}</Button>
+    <div className="ojt-pp-tabs" role="tablist">
+      {items.map((it) => (
+        <button key={it.k} type="button" role="tab" aria-selected={value === it.k} className={value === it.k ? 'on' : ''} onClick={() => onChange(it.k)}>
+          {it.icon}<span>{it.label}</span>{it.k === 'weeks' && dotWeeks && <i className="dot" />}
+        </button>
+      ))}
     </div>
   )
 }
 
-/** `readOnly` (màn Lập kế hoạch của HR): chỉ xem, không phân/đổi/gỡ mentor, không nhận xét, chấm điểm hay kết luận. */
 function PlanDrawer({ id, onClose, readOnly = false }: { id: number; onClose: () => void; readOnly?: boolean }) {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -61,6 +62,7 @@ function PlanDrawer({ id, onClose, readOnly = false }: { id: number; onClose: ()
     onSuccess: () => { toast.success(t('ojt.swapped')); setSwapFrom(null); setSwapTo(undefined); qc.invalidateQueries({ queryKey: ['ojt-detail', id] }); qc.invalidateQueries({ queryKey: ['ojt-team'] }) },
     onError: (e) => { const { detail, code } = adminError(e); toast.error(t(`ojt.err.${detail || code}`, { defaultValue: t('ojt.err.generic') })) },
   })
+  const [view, setView] = useState<'book' | 'weeks' | 'final'>('book')
   const d = q.data && readOnly ? { ...q.data, canAssign: false, canReview: false, canConclude: false, isMentor: false, isApprover: false } : q.data
   const mentors = d?.mentors?.length ? d.mentors : d?.plan.mentorId ? [{ id: d.plan.mentorId, name: d.plan.mentorName ?? d.plan.mentorId }] : []
     const photos = useOjtAvatars([d?.plan.employeeId, ...mentors.map((m) => m.id), ...(d?.leaders ?? []).map((l) => l.id)])
@@ -77,9 +79,46 @@ function PlanDrawer({ id, onClose, readOnly = false }: { id: number; onClose: ()
   const proposal = d?.reviews?.find((r) => r.kind === 'proposal')
   const final = d?.reviews?.find((r) => r.kind === 'final')
   const pct = d && d.due ? Math.round((d.plan.written / d.due) * 100) : 0
+  const noteSave = canNote && d ? async (date: string, note: string) => {
+    try { await ojt.note(d.plan.id, date, note); toast.success(t('ojt.noteSaved')); qc.invalidateQueries({ queryKey: ['ojt-detail', d.plan.id] }) }
+    catch (e) { const { detail, code } = adminError(e); toast.error(t(`ojt.err.${detail || code}`, { defaultValue: t('ojt.err.generic') })); throw e }
+  } : undefined
   return (
-    <Modal open onCancel={onClose} footer={null} width="min(1400px, 97vw)" centered destroyOnHidden className="ojt-nb-modal ojt-wide ojt-v7" title={null}>
-      <div className="ojt-nb">
+    <div className="ojt-planpage">
+      {!(view === 'book' && d && d.days.length > 0) && <div className="ojt-pp-top">
+        <Button icon={<ArrowLeftOutlined />} onClick={onClose}>{t('ojt.book.back')}</Button>
+        {d && (
+          <div className="ojt-pp-who">
+            <OjtAvatar name={d.plan.employeeName} src={photos[d.plan.employeeId]} size={34} />
+            <div><b>{d.plan.employeeName}</b><span>{d.plan.employeeId} · {d.plan.department ?? '—'}</span></div>
+            <OjtStatusTag status={d.plan.status} />
+            {final ? <ConclusionTag value={final.conclusion} /> : proposal && <ConclusionTag value={proposal.conclusion} />}
+          </div>
+        )}
+        <PpTabs value={view} onChange={setView} dotWeeks={!!d?.canReview && weeks.length === 0} />
+      </div>}
+      <div className="ojt-pp-dock">
+      <div className="ojt-pp-main">
+      {q.isLoading && <div style={{ padding: 28 }}><Skeleton active /></div>}
+      {d && view === 'book' && (d.days.length === 0 ? <Empty description={t('ojt.noDays')} style={{ padding: 40 }} /> : <OjtBook detail={d} onSaveNote={noteSave} leading={<>
+        <Button icon={<ArrowLeftOutlined />} onClick={onClose}>{t('ojt.book.back')}</Button>
+        {d && (
+          <div className="ojt-pp-who">
+            <OjtAvatar name={d.plan.employeeName} src={photos[d.plan.employeeId]} size={34} />
+            <div><b>{d.plan.employeeName}</b><span>{d.plan.employeeId} · {d.plan.department ?? '—'}</span></div>
+            <OjtStatusTag status={d.plan.status} />
+            {final ? <ConclusionTag value={final.conclusion} /> : proposal && <ConclusionTag value={proposal.conclusion} />}
+          </div>
+        )}
+        <PpTabs value={view} onChange={setView} dotWeeks={!!d?.canReview && weeks.length === 0} />
+      </>} />)}
+      {d && view === 'weeks' && <div className="ojt-pp-pad"><WeeksPanel detail={d} /></div>}
+      {d && view === 'final' && <div className="ojt-pp-pad"><FinalPanel detail={d} /></div>}
+      </div>
+      <aside className="ojt-pp-aside ojt-nb ojt-v7">
+      <div className="ojt-pp-aside-in">
+        <div className="ojt-pp-aside-head"><b>{t('ojt.book.info')}</b></div>
+        <div className="ojt-pp-info">
         <header className="ojt-hd">
           <div className="ojt-hd-id">
             {d && <OjtAvatar name={d.plan.employeeName} src={photos[d.plan.employeeId]} size={68} />}
@@ -99,9 +138,8 @@ function PlanDrawer({ id, onClose, readOnly = false }: { id: number; onClose: ()
             <div className="ojt-hd-k"><b>{weeks[0]?.avg != null ? weeks[0].avg.toFixed(1) : '—'}</b><span>{t('ojt.colScore')}</span></div>
           </div>
         </header>
-        {q.isLoading && <div style={{ padding: 28 }}><Skeleton active /></div>}
-        {d && (
-          <div className="ojt-split">
+          {d && (
+            <div className="ojt-split">
             <aside className="ojt-side">
               {missing > 0 && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={`${t('ojt.missing')}: ${missing}`} />}
               <section className="ojt-info">
@@ -150,27 +188,13 @@ function PlanDrawer({ id, onClose, readOnly = false }: { id: number; onClose: ()
                 </div>
               </section>
             </aside>
-            <main className="ojt-main">
-              <Tabs className="ojt-nb-tabs" items={[
-                { key: 'diary', label: t('ojt.tabDiary'), children: (
-                  <>
-                    {d.days.length === 0 && <Empty description={t('ojt.noDays')} />}
-                    <div className="ojt-days">
-                      {d.days.map((day) => (
-                        <OjtDayCard key={day.date} day={day} today={today}
-                          footer={day.log && (canNote ? <NoteBox planId={d.plan.id} day={day} /> : <MentorNote note={day.log.mentorNote} />)} />
-                      ))}
-                    </div>
-                  </>
-                ) },
-                { key: 'weeks', label: <span>{t('ojt.tabWeeks')}{d.canReview && weeks.length === 0 ? ' •' : ''}</span>, children: <WeeksPanel detail={d} /> },
-                { key: 'final', label: <span>{t('ojt.tabFinal')} <ConclusionTag value={final?.conclusion} /></span>, children: <FinalPanel detail={d} /> },
-              ]} />
-            </main>
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
-    </Modal>
+      </aside>
+      </div>
+    </div>
   )
 }
 
@@ -187,16 +211,17 @@ function Kpi({ label, value, tone, active, onClick, icon }: { label: string; val
 /** Mentor / leader bộ phận (và HR) theo dõi nhân viên mới: tiến độ viết, thiếu liên tiếp, chưa nhận xét, điểm tuần, đề xuất và kết luận; mở modal để nhận xét, chấm tuần, kết luận. */
 export default function OjtTeamPage() {
   const { t } = useTranslation()
+  const [detail, setDetail] = useState(false)   // đang ở tab sổ của một người: bỏ banner cho sổ rộng tối đa
   return (
     <div className="page wide ojt-root">
-      <PageBanner avatar={<TeamOutlined style={{ fontSize: 28, color: '#fff' }} />} title={t('nav.ojtTeam')} subtitle={t('nav.ojtTeamDesc')} />
-      <OjtOverview />
+      {!detail && <PageBanner avatar={<TeamOutlined style={{ fontSize: 28, color: '#fff' }} />} title={t('nav.ojtTeam')} subtitle={t('nav.ojtTeamDesc')} />}
+      <OjtOverview onDetail={setDetail} />
     </div>
   )
 }
 
 /** Thẻ số liệu + bộ lọc + bảng tiến độ OJT; `manage` (màn Kế hoạch OJT của HR) thêm nút huỷ kế hoạch. */
-export function OjtOverview({ manage = false }: { manage?: boolean }) {
+export function OjtOverview({ manage = false, onDetail }: { manage?: boolean; onDetail?: (open: boolean) => void }) {
   const { t } = useTranslation()
   const toast = useToast()
   const qc = useQueryClient()
@@ -212,7 +237,11 @@ export function OjtOverview({ manage = false }: { manage?: boolean }) {
   const [text, setText] = useState('')
   const dText = useDebouncedValue(text)   // gõ xong mới lọc, không lọc lại sau mỗi phím
   const [focus, setFocus] = useState<Focus>('all')
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<{ id: number; name: string } | null>(null)
+  const tabItems = [{ key: 'list', label: t('ojt.book.tabList'), icon: <TeamOutlined /> }, ...(open ? [{ key: 'book', label: open.name, icon: <ReadOutlined /> }] : [])]
+  const [active, setActive] = usePageTab(tabItems)
+  const inBook = active === 'book' && !!open
+  useEffect(() => { onDetail?.(inBook) }, [inBook, onDetail])
   const [exporting, setExporting] = useState(false)
   const q = useQuery({ queryKey: ['ojt-team', 'overview', status], queryFn: () => ojt.overview(status === 'all' ? undefined : status) })
   const rows = (q.data ?? []).filter((r) => r?.plan)   // máy chủ cũ trả dòng không có plan thì bỏ qua, không làm trắng trang
@@ -230,6 +259,8 @@ export function OjtOverview({ manage = false }: { manage?: boolean }) {
   const toggle = (f: Focus) => setFocus((cur) => (cur === f ? 'all' : f))
   return (
     <>
+      {!inBook && <PageTabs items={tabItems} active={active} onChange={setActive} />}
+      {inBook && open ? <PlanDrawer key={open.id} id={open.id} readOnly={manage} onClose={() => { setOpen(null); setActive('list') }} /> : <>
       <div className="ojt-kpis">
         <Kpi icon={<PlayCircleOutlined />} label={t('ojt.kpiActive')} value={counts.active} tone="blue" active={false} onClick={() => { setFocus('all'); setStatus('active') }} />
         <Kpi icon={<UserDeleteOutlined />} label={t('ojt.kpiNoMentor')} value={counts.nomentor} tone="orange" active={focus === 'nomentor'} onClick={() => toggle('nomentor')} />
@@ -249,7 +280,7 @@ export function OjtOverview({ manage = false }: { manage?: boolean }) {
         </div>
         <Table<OjtRow> rowKey={(r) => r.plan.id} size="middle" loading={q.isLoading} dataSource={shown} scroll={{ x: 980 }} pagination={{ pageSize: 20, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty description={t('ojt.teamEmpty')} /> }} rowClassName={() => 'ojt-row'}
-          onRow={(r) => ({ onClick: () => setOpen(r.plan.id) })}
+          onRow={(r) => ({ onClick: () => { setOpen({ id: r.plan.id, name: r.plan.employeeName ?? r.plan.employeeId }); setActive('book') } })}
           columns={[
             { title: t('ojt.employee'), render: (_: unknown, r) => (
               <div className="ojt-cell-person"><OjtAvatar name={r.plan.employeeName} src={photos[r.plan.employeeId]} size={38} /><div className="ojt-cell-name"><b>{r.plan.employeeName}</b><span>{r.plan.employeeId}{r.plan.department ? ` · ${r.plan.department}` : ''}</span></div></div>) },
@@ -277,7 +308,7 @@ export function OjtOverview({ manage = false }: { manage?: boolean }) {
               <span onClick={(e) => e.stopPropagation()}><Popconfirm title={t('ojt.cancelAsk')} onConfirm={() => cancel.mutate(r.plan.id)}><Button size="small" danger>{t('ojt.cancelPlan')}</Button></Popconfirm></span>) }] : []),
           ]} />
       </Card>
-      {open !== null && <PlanDrawer id={open} readOnly={manage} onClose={() => setOpen(null)} />}
+      </>}
     </>
   )
 }

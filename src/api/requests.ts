@@ -65,6 +65,8 @@ export interface DraftForm {
 export const lookups = {
   departments: () => get<string[]>('lookups/departments'),
   employees: (department: string) => get<Option[]>('lookups/employees', { department }),
+  /** Tìm nhân viên mọi bộ phận theo mã/tên (người nhận bàn giao). */
+  employeeSearch: (search: string) => get<Option[]>('lookups/employee-search', { search }),
   approvers: (department: string) => get<Approver[]>('lookups/approvers', { department }),
   /** Line duyệt đã dùng ở đơn gần nhất của chính mình theo loại đơn. */
   lastLine: (kind: string) => get<{ line: LastLine | null }>('lookups/last-line', { kind }).then((r) => r.line),

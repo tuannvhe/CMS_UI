@@ -60,6 +60,7 @@ export const WORKSPACES: Workspace[] = [
     pages: [
       { key: 'attendance', path: '/attendance', labelKey: 'nav.attendance', descKey: 'nav.attendanceDesc', icon: <ClockCircleOutlined /> },
       { key: 'factoryAttendance', path: '/attendance/factory', labelKey: 'nav.factoryAttendance', descKey: 'nav.factoryAttendanceDesc', icon: <TeamOutlined />, adminOnly: true },
+      { key: 'facialDiff', path: '/attendance/facial-diff', labelKey: 'nav.facialDiff', descKey: 'nav.facialDiffDesc', icon: <DiffOutlined />, adminOnly: true },
       { key: 'attendanceScoped', path: '/attendance/scoped', labelKey: 'nav.attendanceScoped', descKey: 'nav.attendanceScopedDesc', icon: <EyeOutlined />, adminOnly: true, notAdmin: true },
       { key: 'complaints', path: '/attendance/complaints', labelKey: 'nav.complaints', descKey: 'nav.complaintsDesc', icon: <MessageOutlined /> },
       { key: 'complaintsManage', path: '/attendance/complaints/manage', labelKey: 'nav.complaintsManage', descKey: 'nav.complaintsManageDesc', icon: <MessageOutlined />, adminOnly: true },
@@ -97,6 +98,10 @@ export const WORKSPACES: Workspace[] = [
       { key: 'earlyForm', path: '/early-forms', labelKey: 'nav.earlyForm', descKey: 'nav.earlyFormDesc', icon: <RollbackOutlined /> },
       { key: 'hyOrders', path: '/trips/hy-orders', labelKey: 'nav.hyOrders', descKey: 'nav.hyOrdersDesc', icon: <CarOutlined /> },
       { key: 'mealRegister', path: '/meals/register', labelKey: 'nav.mealRegister', descKey: 'nav.mealRegisterDesc', icon: <CoffeeOutlined /> },
+      { key: 'foodVote', path: '/meals/vote', labelKey: 'nav.foodVote', descKey: 'nav.foodVoteDesc', icon: <CoffeeOutlined /> },
+      { key: 'foodVoteManage', path: '/meals/vote/manage', labelKey: 'nav.foodVoteManage', descKey: 'nav.foodVoteManageDesc', icon: <CoffeeOutlined />, adminOnly: true },
+      { key: 'trainingScan', path: '/training/scan', labelKey: 'nav.trainingScan', descKey: 'nav.trainingScanDesc', icon: <ReadOutlined /> },
+      { key: 'trainingManage', path: '/training/manage', labelKey: 'nav.trainingManage', descKey: 'nav.trainingManageDesc', icon: <TeamOutlined />, adminOnly: true },
       { key: 'businessTrips', path: '/trips/business', labelKey: 'nav.businessTrips', descKey: 'nav.businessTripsDesc', icon: <CompassOutlined /> },
     ],
   },
@@ -156,6 +161,8 @@ export const WORKSPACES: Workspace[] = [
       { key: 'dataHealth', path: '/org/health', labelKey: 'nav.dataHealth', descKey: 'nav.dataHealthDesc', icon: <MedicineBoxOutlined />, adminOnly: true },
       { key: 'transfers', path: '/org/transfers', labelKey: 'nav.transfers', descKey: 'nav.transfersDesc', icon: <SwapOutlined />, adminOnly: true },
       { key: 'idCards', path: '/org/id-cards', labelKey: 'nav.idCards', descKey: 'nav.idCardsDesc', icon: <IdcardOutlined />, adminOnly: true },
+      { key: 'onboardingSign', path: '/org/onboarding-sign', labelKey: 'nav.onboardingSign', descKey: 'nav.onboardingSignDesc', icon: <EditOutlined />, adminOnly: true },
+      { key: 'onboardingForms', path: '/org/onboarding-forms', labelKey: 'nav.onboardingForms', descKey: 'nav.onboardingFormsDesc', icon: <FileDoneOutlined />, adminOnly: true },
       { key: 'adminUnits', path: '/org/admin-units', labelKey: 'nav.adminUnits', descKey: 'nav.adminUnitsDesc', icon: <EnvironmentOutlined />, adminOnly: true },
       { key: 'approvalLine', path: '/lines/approval', labelKey: 'nav.approvalLine', descKey: 'nav.approvalLineDesc', icon: <CheckSquareOutlined />, adminOnly: true },
       { key: 'evaluatorLine', path: '/lines/evaluator', labelKey: 'nav.evaluatorLine', descKey: 'nav.evaluatorLineDesc', icon: <TeamOutlined />, adminOnly: true },
@@ -216,6 +223,7 @@ export const WORKSPACES: Workspace[] = [
   {
     key: 'other', labelKey: 'ws.other', subKey: 'ws.otherSub', icon: <AppstoreOutlined />, home: '/other/holidays',
     pages: [
+      { key: 'deviceManage', path: '/other/devices', labelKey: 'nav.deviceManage', descKey: 'nav.deviceManageDesc', icon: <LaptopOutlined />, adminOnly: true },
       { key: 'holidays', path: '/other/holidays', labelKey: 'nav.holidays', descKey: 'nav.holidaysDesc', icon: <CalendarOutlined />, adminOnly: true },
       { key: 'swapDays', path: '/other/swap-days', labelKey: 'nav.swapDays', descKey: 'nav.swapDaysDesc', icon: <RetweetOutlined />, adminOnly: true },
       { key: 'workSpecial', path: '/other/work-special', labelKey: 'nav.workSpecial', descKey: 'nav.workSpecialDesc', icon: <TeamOutlined />, adminOnly: true },

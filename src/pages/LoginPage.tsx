@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Form, Input } from 'antd'
 import { CaretRightFilled, LockOutlined, PauseCircleOutlined, PauseOutlined, PlayCircleOutlined, SwapOutlined, UserOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,7 @@ import axios from 'axios'
 import QRCode from 'qrcode'
 import type { OtpChallenge } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { safeNext } from '../auth/nextUrl'
 import { clearLastAccount, loadLastAccount, type LastAccount } from '../auth/lastAccount'
 import { UserAvatar } from '../components/UserAvatar'
 import { LanguageSelect } from '../components/LanguageSelect'
@@ -27,6 +28,8 @@ export default function LoginPage() {
   const { t, i18n } = useTranslation()
   const { user, login, verifyOtp } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next')) ?? '/'   // đi từ link chia sẻ: đăng nhập xong về đúng trang đó
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const look = useLoginLook()
@@ -96,7 +99,7 @@ export default function LoginPage() {
     else setQr('')
   }, [otp])
 
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={next} replace />
 
   /** Đăng nhập tài khoản khác: quên tài khoản đã lưu, về form nhập đủ mã + mật khẩu. */
   const switchAccount = () => {
@@ -111,7 +114,7 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       await verifyOtp(v.code)
-      navigate('/', { replace: true })
+      navigate(next, { replace: true })
     } catch (e) {
       const code = axios.isAxiosError(e) ? e.response?.data?.title : undefined
       if (code === 'otp_ticket_expired') setOtp(null)   // vé 5 phút đã hết: nhập lại mật khẩu
@@ -127,7 +130,7 @@ export default function LoginPage() {
     try {
       const ch = await login(v.userId, v.password)
       if (ch) setOtp(ch)   // quản trị: còn bước nhập mã OTP
-      else navigate('/', { replace: true })
+      else navigate(next, { replace: true })
     } catch (e) {
       const code = axios.isAxiosError(e) ? e.response?.data?.title : undefined
       setError(t(`login.${code ?? 'network'}`, { defaultValue: t('login.network') }))

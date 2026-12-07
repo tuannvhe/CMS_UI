@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Checkbox, DatePicker, Form, Input, Select, Tag } from 'antd'
+import { Button, Checkbox, DatePicker, Form, Input, Select, Space, Tag } from 'antd'
 import { CalendarOutlined, SendOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,7 @@ import { defaultDueAt, DUE_AT_FORMAT, recruit, type RecruitApplication } from '.
 import { adminError } from '../../api/userAdmin'
 import { AppModal } from '../../components/AppModal'
 import { useToast } from '../../hooks/useToast'
-import { PickGroups } from './RecruitCcGroups'
+import { CcGroupsModal, PickGroups } from './RecruitCcGroups'
 import { useDebouncedValue } from '../../hooks/useDebounce'
 import { trData } from '../../utils/dataText'
 
@@ -27,15 +27,17 @@ export function BatchSendModal({ open, onClose, apps, onDone }: Props) {
   const msg = useToast()
   const [reviewers, setReviewers] = useState<string[]>([])
   const [dueAt, setDueAt] = useState<Dayjs | null>(null)
-  useEffect(() => { if (open) setDueAt(defaultDueAt()) }, [open])
-  const [cvVer, setCvVer] = useState<'en' | 'vi' | 'ko'>('vi')
+  useEffect(() => { if (open) { setDueAt(defaultDueAt()); setNames({}) } }, [open])
+  const [cvVer, setCvVer] = useState<'en' | 'vi' | 'ko'>('en')
   const [mailCv, setMailCv] = useState(true)
   const [sendCc, setSendCc] = useState<string[]>([])
-  const ccEmails = (xs: string[]) => [...new Set(xs.map((x) => x.trim().toLowerCase()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))].slice(0, 30)
+  const [names, setNames] = useState<Record<number, string>>({})   // tên file CV HR sửa tay (id hồ sơ → tên); không sửa = mặc định "{STT}. Họ tên - Vị trí" như bảng trong thư
+  const ccEmails = (xs: string[]) => [...new Set(xs.map((x) => x.replace(/^.*<([^<>]+)>.*$/, '$1').replace(/[<>]/g, '').trim().toLowerCase()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))].slice(0, 30)
   const lookups = useQuery({ queryKey: ['recruit', 'lookups'], queryFn: recruit.lookups, staleTime: 5 * 60_000, enabled: open })
   const [userQ, setUserQ] = useState('')
   const dUserQ = useDebouncedValue(userQ)   // chỉ gọi API khi ngừng gõ
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState<string | null>(null)
   const users = useQuery({ queryKey: ['recruit', 'users', dUserQ], queryFn: () => recruit.users(dUserQ), enabled: open && dUserQ.trim().length >= 2 })
   const ok = apps.filter(canBatchSend)
   const skipped = apps.length - ok.length
@@ -43,7 +45,16 @@ export function BatchSendModal({ open, onClose, apps, onDone }: Props) {
   const run = async () => {
     setBusy(true)
     try {
-      const r = await recruit.sendMany(ok.map((x) => x.id), reviewers, undefined, lookups.data?.translateCv ? cvVer : undefined, mailCv && lookups.data?.maskSalary ? { cc: sendCc } : undefined, dueAt?.format(DUE_AT_FORMAT))
+      const withCv = mailCv && !!lookups.data?.maskSalary
+      // Chuẩn bị CV (che lương, nén) lần lượt từng hồ sơ có hiện tiến độ; CV đã chuẩn bị sẵn thì bước gửi bên dưới chạy rất nhanh. Lỗi một CV không chặn: bước gửi tự xử lý và báo.
+      if (withCv) {
+        for (let i = 0; i < ok.length; i++) {
+          setProgress(t('rec.batch.preparing', { defaultValue: 'Đang chuẩn bị CV {{i}}/{{n}}…', i: i + 1, n: ok.length }))
+          try { await recruit.prepareMailCv(ok[i].id, lookups.data?.translateCv ? cvVer : undefined) } catch { /* bước gửi sẽ báo lại */ }
+        }
+        setProgress(t('rec.batch.sending', { defaultValue: 'Đang gửi thư…' }))
+      }
+      const r = await recruit.sendMany(ok.map((x) => x.id), reviewers, undefined, lookups.data?.translateCv ? cvVer : undefined, mailCv && lookups.data?.maskSalary ? { cc: sendCc, fileNames: Object.fromEntries(Object.entries(names).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()])) } : undefined, dueAt?.format(DUE_AT_FORMAT))
       if (r.sent > 0) msg.success(t('rec.batch.sentOk', { n: r.sent }))
       // Đã gửi nhưng CV đính kèm khác lựa chọn: chưa có bản dịch (gửi bản gốc đã che), quá nặng / chưa che được (không đính kèm, xem trong CMS)
       if ((r.notes ?? []).length > 0) msg.warning({ title: t('rec.batch.notesTitle', { n: r.notes!.length }), description: r.notes!.slice(0, 6).map((f) => `${f.name}: ${t(`rec.batch.note.${f.reason}`, { defaultValue: f.reason })}`).join(' · ') })
@@ -52,17 +63,24 @@ export function BatchSendModal({ open, onClose, apps, onDone }: Props) {
       if (r.failed.length === 0) onClose()
     } catch (e) {
       msg.error(t(`rec.err.${errKey(e)}`, { defaultValue: t('usr.err.generic') }))
-    } finally { setBusy(false) }
+    } finally { setBusy(false); setProgress(null) }
   }
 
   return (
     <AppModal open={open} onClose={onClose} size="sm" icon={<SendOutlined />} title={t('rec.batch.sendTitle', { n: ok.length })} subtitle={t('rec.sendHint')}
-      okText={t('rec.send')} okDisabled={reviewers.length === 0 || ok.length === 0 || !dueAt} okLoading={busy} onOk={run}>
+      okText={progress ?? t('rec.send')} okDisabled={reviewers.length === 0 || ok.length === 0 || !dueAt} okLoading={busy} onOk={run}>
       <Form layout="vertical">
         <Form.Item label={t('rec.batch.candidates')}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{ok.map((a) => <Tag key={a.id}>{a.fullName}</Tag>)}</div>
           {skipped > 0 && <div className="cell-muted" style={{ marginTop: 6 }}>{t('rec.batch.skippedSend', { n: skipped })}</div>}
         </Form.Item>
+        {mailCv && !!lookups.data?.maskSalary && (
+          <Form.Item label={t('rec.cvx.fileName', { defaultValue: 'Tên file CV đính kèm' })} extra={t('rec.cvx.fileNameHint', { defaultValue: 'Tên file CV đính kèm trong thư. Mặc định: số thứ tự trong bảng ứng viên của thư. Tên ứng viên - vị trí. Có thể sửa.' })}>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {ok.map((a, i) => <Input key={a.id} size="small" maxLength={120} allowClear value={names[a.id] ?? `${i + 1}. ${a.fullName} - ${a.position}.pdf`} onChange={(e) => setNames((s) => ({ ...s, [a.id]: e.target.value }))} />)}
+            </div>
+          </Form.Item>
+        )}
         <Form.Item label={t('rec.reviewers')}>
           <Select mode="multiple" showSearch filterOption={false} value={reviewers} onChange={setReviewers} onSearch={setUserQ} maxCount={5} placeholder={t('rec.reviewerPh')}
             notFoundContent={userQ.trim().length < 2 ? t('rec.typeMore') : null}
@@ -90,8 +108,15 @@ export function BatchScheduleModal({ open, onClose, apps, onDone }: Props) {
   const [panel, setPanel] = useState<string[]>([])
   const [panelQ, setPanelQ] = useState('')
   const dPanelQ = useDebouncedValue(panelQ)   // chỉ gọi API khi ngừng gõ
+  const [cc, setCc] = useState<string[]>([])   // CC nội bộ: nhận một thư riêng báo lịch + hội đồng, ứng viên không thấy
+  const [ccQ, setCcQ] = useState('')
+  const [managingCc, setManagingCc] = useState(false)
+  const dCcQ = useDebouncedValue(ccQ)
+  const ccEmails = (xs: string[]) => [...new Set(xs.map((x) => x.replace(/^.*<([^<>]+)>.*$/, '$1').replace(/[<>]/g, '').trim().toLowerCase()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))].slice(0, 30)
   const [busy, setBusy] = useState(false)
   const users = useQuery({ queryKey: ['recruit', 'users', dPanelQ], queryFn: () => recruit.users(dPanelQ), enabled: open && dPanelQ.trim().length >= 2 })
+  const ccUsers = useQuery({ queryKey: ['recruit', 'users', dCcQ], queryFn: () => recruit.users(dCcQ), enabled: open && dCcQ.trim().length >= 2 && !dCcQ.includes('@') })
+  const lookups = useQuery({ queryKey: ['recruit', 'lookups'], queryFn: recruit.lookups, staleTime: 5 * 60_000, enabled: open })
   const ok = apps.filter(canBatchSchedule)
   const skipped = apps.length - ok.length
 
@@ -101,7 +126,7 @@ export function BatchScheduleModal({ open, onClose, apps, onDone }: Props) {
     let done = 0
     const failed: string[] = []
     // Một lần gọi cho cả nhóm (mỗi lần tối đa 20 hồ sơ) để hội đồng nhận một thư gộp kèm các CV, không tách từng ứng viên
-    const body = { startAt: first.format('YYYY-MM-DDTHH:mm:ss'), location: where.trim() || undefined, note: note.trim() || undefined, interviewers: panel }
+    const body = { startAt: first.format('YYYY-MM-DDTHH:mm:ss'), location: where.trim() || undefined, note: note.trim() || undefined, interviewers: panel, cc: cc.length ? cc : undefined }
     for (let i = 0; i < ok.length; i += 20) {
       const chunk = ok.slice(i, i + 20)
       try {
@@ -116,7 +141,7 @@ export function BatchScheduleModal({ open, onClose, apps, onDone }: Props) {
     setBusy(false)
     if (done > 0) msg.success(t('rec.batch.scheduledOk', { n: done }))
     if (failed.length > 0) msg.error({ title: t('rec.batch.someFailed', { n: failed.length }), description: failed.slice(0, 4).join(' · ') })
-    if (done > 0) { setFirst(null); setPanel([]); onDone() }
+    if (done > 0) { setFirst(null); setPanel([]); setCc([]); setCcQ(''); onDone() }
     if (failed.length === 0) onClose()
   }
 
@@ -133,6 +158,16 @@ export function BatchScheduleModal({ open, onClose, apps, onDone }: Props) {
             notFoundContent={panelQ.trim().length < 2 ? t('rec.typeMore') : null}
             options={(users.data ?? []).map((u) => ({ value: u.userId, label: `${u.fullName} (${u.userId})` }))} />
         </Form.Item>
+        <Form.Item label={t('rec.ccLabel')} extra={t('rec.ccHint')}>
+          <Select mode="tags" showSearch filterOption={false} value={cc} onChange={(v: string[]) => setCc(ccEmails(v))} onSearch={setCcQ} tokenSeparators={[',', ';', ' ']} placeholder={t('rec.ccPh')}
+            notFoundContent={null}
+            options={(ccUsers.data ?? []).filter((u) => u.email).map((u) => ({ value: u.email!.toLowerCase(), label: `${u.fullName} <${u.email}>` }))} />
+        </Form.Item>
+        <Space wrap style={{ marginBottom: 12 }}>
+          {(lookups.data?.ccGroups ?? []).length > 0 && <span className="cell-muted">{t('rec.ccGroups')}</span>}
+          {(lookups.data?.ccGroups ?? []).map((g) => <Button key={g.name} size="small" onClick={() => setCc(ccEmails([...cc, ...g.emails]))}>{g.name} ({g.emails.length})</Button>)}
+          <Button size="small" type="link" onClick={() => setManagingCc(true)}>{cc.length > 0 ? t('rec.ccSaveAsGroup') : t('rec.ccManage')}</Button>
+        </Space>
         <Form.Item label={t('rec.note')}><Input.TextArea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></Form.Item>
         <Form.Item label={t('rec.batch.candidates')}>
           <div style={{ display: 'grid', gap: 2, maxHeight: 180, overflow: 'auto' }}>
@@ -145,6 +180,7 @@ export function BatchScheduleModal({ open, onClose, apps, onDone }: Props) {
           {skipped > 0 && <div className="cell-muted" style={{ marginTop: 6 }}>{t('rec.batch.skippedSchedule', { n: skipped })}</div>}
         </Form.Item>
       </Form>
+      <CcGroupsModal open={managingCc} onClose={() => setManagingCc(false)} groups={lookups.data?.ccGroups ?? []} seed={cc} departments={lookups.data?.departments ?? []} />
     </AppModal>
   )
 }

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { COMMUNITY_UI, PERSON_PAY_UI } from './config/features'
 import { Spin } from 'antd'
 import { useAuth } from './auth/AuthContext'
+import { loginUrlFor } from './auth/nextUrl'
 import { ComingSoon } from './components/ComingSoon'
 import { ALL_PAGES, useCurrentNav } from './config/navigation'
 import AppShell from './layout/AppShell'
@@ -43,6 +44,13 @@ import HrRecipientsPage from './pages/lines/HrRecipientsPage'
 import ExerciseSeasonsPage from './pages/evaluation/ExerciseSeasonsPage'
 import HolidaysPage from './pages/other/HolidaysPage'
 import MealRegisterPage from './pages/meals/MealRegisterPage'
+import FoodVotePage from './pages/meals/FoodVotePage'
+import FoodVoteManagePage from './pages/meals/FoodVoteManagePage'
+import TrainingScanPage from './pages/training/TrainingScanPage'
+import TrainingManagePage from './pages/training/TrainingManagePage'
+import TrainingDisplayPage from './pages/training/TrainingDisplayPage'
+import DevicesPage from './pages/devices/DevicesPage'
+import DeviceInfoPage from './pages/devices/DeviceInfoPage'
 import SwapDaysPage from './pages/other/SwapDaysPage'
 import WorkSpecialPage from './pages/other/WorkSpecialPage'
 import EvaluationHrPage from './pages/evaluation/EvaluationHrPage'
@@ -100,6 +108,8 @@ import DataHealthPage from './pages/org/DataHealthPage'
 import HrDashboardPage from './pages/org/HrDashboardPage'
 import HyOrdersPage from './pages/trips/HyOrdersPage'
 import IdCardsPage from './pages/org/IdCardsPage'
+import OnboardingSignPage from './pages/org/OnboardingSignPage'
+import OnboardingFormsPage from './pages/org/OnboardingFormsPage'
 import AdminUnitsPage from './pages/org/AdminUnitsPage'
 import BusinessTripsPage from './pages/trips/BusinessTripsPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
@@ -108,6 +118,7 @@ import ErpLinkPage from './pages/system/ErpLinkPage'
 import AccountReclaimPage from './pages/system/AccountReclaimPage'
 import CustomsDeclarationsPage from './pages/customs/CustomsDeclarationsPage'
 import CustomsReconcilePage from './pages/customs/CustomsReconcilePage'
+import FacialDiffPage from './pages/attendance/FacialDiffPage'
 import PurchaseInvoicesPage from './pages/customs/PurchaseInvoicesPage'
 import CustomsInvoiceAiPage from './pages/customs/CustomsInvoiceAiPage'
 import OrgTreePage from './pages/system/OrgTreePage'
@@ -125,9 +136,9 @@ import KpiSetupPage from './pages/kpi/KpiSetupPage'
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   if (loading) return <div className="splash"><img src={logoMark} alt="VINATech" /><Spin size="large" /></div>
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to={loginUrlFor(pathname + search)} replace />   // link chia sẻ: đăng nhập xong quay lại đúng trang
   // Hai cơ sở tách đường dẫn: người HN chỉ ở /hn/... (đường dẫn VINA -> /hn), người VINA không vào /hn/... (-> /)
   const inHn = pathname === '/hn' || pathname.startsWith('/hn/')
   if (user.site === 'HN' && !inHn) return <Navigate to="/hn" replace />
@@ -215,6 +226,8 @@ const IMPLEMENTED = new Set([
   '/org/dashboard',
   '/trips/hy-orders',
   '/org/id-cards',
+  '/org/onboarding-sign',
+  '/org/onboarding-forms',
   '/org/admin-units',
   '/trips/business',
   '/attendance/complaints',
@@ -223,6 +236,7 @@ const IMPLEMENTED = new Set([
   '/payroll/config',
   '/payroll/retro',
   '/attendance/request-windows',
+  '/attendance/facial-diff',
   '/attendance/ot-op-positions',
   '/payroll/retro/approve',
   '/payroll/people',
@@ -260,6 +274,11 @@ const IMPLEMENTED = new Set([
   '/other/work-special',
   '/other/holidays',
   '/meals/register',
+  '/meals/vote',
+  '/meals/vote/manage',
+  '/training/scan',
+  '/training/manage',
+  '/other/devices',
   '/exercise/seasons',
   '/lines/hr-recipients',
   '/evaluation/hr',
@@ -342,6 +361,8 @@ export default function App() {
         <Route path="attendance/complaints/manage" element={<RequireAdmin><ComplaintsManagePage /></RequireAdmin>} />
         <Route path="trips/hy-orders" element={<RequireStaff><HyOrdersPage /></RequireStaff>} />
         <Route path="org/id-cards" element={<RequireAdmin><IdCardsPage /></RequireAdmin>} />
+        <Route path="org/onboarding-sign" element={<RequireAdmin><OnboardingSignPage /></RequireAdmin>} />
+        <Route path="org/onboarding-forms" element={<RequireAdmin><OnboardingFormsPage /></RequireAdmin>} />
         <Route path="org/admin-units" element={<RequireAdmin><AdminUnitsPage /></RequireAdmin>} />
         <Route path="trips/business" element={<RequireStaff><BusinessTripsPage /></RequireStaff>} />
         <Route path="org/health" element={<RequireAdmin><DataHealthPage /></RequireAdmin>} />
@@ -370,6 +391,14 @@ export default function App() {
         <Route path="kpi/entry" element={<RequireStaff><KpiEntryPage /></RequireStaff>} />
         <Route path="kpi/setup" element={<RequireAdmin><KpiSetupPage /></RequireAdmin>} />
         <Route path="meals/register" element={<RequireStaff><MealRegisterPage /></RequireStaff>} />
+        <Route path="meals/vote" element={<RequireStaff><FoodVotePage /></RequireStaff>} />
+        <Route path="meals/vote/:site" element={<RequireStaff><FoodVotePage /></RequireStaff>} />   {/* /meals/vote/hy, /meals/vote/bn: link riêng từng nhà máy */}
+        <Route path="meals/vote/manage" element={<RequireAdmin><FoodVoteManagePage /></RequireAdmin>} />
+        <Route path="training/scan" element={<RequireStaff><TrainingScanPage /></RequireStaff>} />   {/* link QR: /training/scan?s=&k=in|out&t= ; chưa đăng nhập thì đăng nhập rồi quay lại */}
+        <Route path="training/manage" element={<RequireAdmin><TrainingManagePage /></RequireAdmin>} />
+        <Route path="training/manage/display/:id" element={<RequireAdmin><TrainingDisplayPage /></RequireAdmin>} />
+        <Route path="devices/info" element={<RequireStaff><DeviceInfoPage /></RequireStaff>} />   {/* link trong QR trên tem: /devices/info?c=<mã vạch> */}
+        <Route path="other/devices" element={<RequireAdmin><DevicesPage /></RequireAdmin>} />
         <Route path="exercise/seasons" element={<RequireAdmin><ExerciseSeasonsPage /></RequireAdmin>} />
         <Route path="lines/hr-recipients" element={<RequireAdmin><HrRecipientsPage /></RequireAdmin>} />
         <Route path="evaluation/hr" element={<RequireAdmin><EvaluationHrPage /></RequireAdmin>} />
@@ -403,6 +432,7 @@ export default function App() {
         <Route path="system/erp-link" element={<RequireAdmin><ErpLinkPage /></RequireAdmin>} />
         <Route path="system/account-reclaim" element={<RequireAdmin><AccountReclaimPage /></RequireAdmin>} />
         <Route path="customs/declarations" element={<RequireAdmin><CustomsDeclarationsPage /></RequireAdmin>} />
+        <Route path="attendance/facial-diff" element={<RequireAdmin><FacialDiffPage /></RequireAdmin>} />
         <Route path="customs/reconcile" element={<RequireAdmin><CustomsReconcilePage /></RequireAdmin>} />
         <Route path="customs/purchase-invoices" element={<RequireAdmin><PurchaseInvoicesPage /></RequireAdmin>} />
         <Route path="customs/invoice-ai" element={<RequireAdmin><CustomsInvoiceAiPage /></RequireAdmin>} />

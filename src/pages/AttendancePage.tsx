@@ -8,8 +8,7 @@ import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageBanner } from '../components/PageBanner'
 import { UserAvatar } from '../components/UserAvatar'
-import { StatTiles } from '../components/StatTiles'
-import { fmtDate, num } from '../utils/format'
+import { fmtDate } from '../utils/format'
 import { trServer } from '../utils/serverText'
 import { DayToggle, detailColumns, formsExpandable, rowClass, totalsRow } from './attendanceColumns'
 
@@ -41,10 +40,6 @@ export default function AttendancePage() {
     return t('att.loadFailed')
   })()
 
-  const s = q.data?.summary
-  const d = t('att.days')
-  const h = t('att.hours')
-
   return (
     <div className="page wide">
       <PageBanner
@@ -60,20 +55,6 @@ export default function AttendancePage() {
       />
 
       {apiError && <Alert type="warning" showIcon title={apiError} style={{ marginBottom: 16 }} />}
-
-      {s && (
-        <StatTiles
-          items={[
-            { label: t('att.present'), value: s.presentDays, unit: d, color: 'var(--c-primary)' },
-            { label: t('att.absent'), value: s.absentDays, unit: d, color: '#D92D20' },
-            { label: t('att.manual'), value: s.manualDays, unit: d, color: '#3b82f6' },
-            { label: t('att.dayWork'), value: num(s.dayWorkHours) || 0, unit: h, color: 'var(--c-accent)' },
-            { label: t('att.nightWork'), value: num(s.nightWorkHours) || 0, unit: h, color: '#6D5BD0' },
-            { label: t('att.otHours'), value: num(s.otHours) || 0, unit: h, color: '#D48806' },
-            { label: t('att.leave'), value: num(s.annualLeaveHours) || 0, unit: h, color: '#14b8a6' },
-          ]}
-        />
-      )}
 
       <div className="att-table">
         <DataTable<AttendanceDay>
