@@ -1,0 +1,8 @@
+
+/* Màn Nhật ký OJT của nhân viên mới: một dòng trạng thái + sổ chiếm phần còn lại */
+.ojt-my2 { padding-top: 8px; }
+.ojt-statusbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 12px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px; }
+.ojt-st-today { font-weight: 600; display: flex; align-items: center; gap: 6px; } .ojt-st-today.done { color: var(--c-primary); } .ojt-st-today.today { color: #1d5fbf; }
+.ojt-st-prog { display: flex; align-items: center; gap: 8px; min-width: 150px; flex: 0 1 220px; } .ojt-st-prog .ant-progress { flex: 1; margin: 0; } .ojt-st-prog span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ojt-st-sp { flex: 1; }
+.om-info .ojt-side-card { margin-bottom: 12px; }
