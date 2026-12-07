@@ -1,0 +1,20 @@
+/* Hộp nhắc bình chọn món ăn: bắt buộc, không có nút đóng; chỉ thoát bằng cách bình chọn. */
+.fvg .ant-modal-container, .fvg .ant-modal-content { padding: 0 !important; overflow: hidden; border-radius: 22px; box-shadow: 0 30px 80px -20px rgba(7, 40, 24, .55); }
+.fvg-hero { position: relative; padding: 28px 28px 22px; color: #fff; background: radial-gradient(120% 140% at 100% 0%, var(--c-accent, #7CC242) 0%, transparent 55%), linear-gradient(135deg, var(--c-deep, #0E4A2B), var(--c-primary, #1E7A46)); }
+.fvg-hero::after { content: ''; position: absolute; right: -40px; bottom: -60px; width: 190px; height: 190px; border-radius: 50%; background: rgba(255, 255, 255, .09); }
+.fvg-ic { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .28); margin-bottom: 14px; }
+.fvg-kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.fvg-title { margin: 4px 0 0; font-size: 24px; line-height: 1.25; font-weight: 800; color: #fff; }
+.fvg-due { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #FFF4DB; color: #8A5A00; position: relative; z-index: 1; }
+.fvg-body { padding: 22px 28px 26px; background: var(--c-surface, #fff); color: var(--c-text, #1f2937); }
+.fvg-body p { margin: 0 0 16px; line-height: 1.55; font-size: 15px; }
+.fvg-steps { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; }
+.fvg-steps li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--c-tint, #EEF6F0); font-weight: 600; font-size: 14px; }
+.fvg-steps b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #fff; background: var(--c-primary, #1E7A46); }
+.fvg-go { width: 100%; min-height: 50px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; font-size: 16px; font-weight: 800; color: #fff; background: linear-gradient(115deg, var(--c-deep, #0E4A2B), var(--c-primary, #1E7A46)); box-shadow: 0 12px 24px -12px var(--c-primary, #1E7A46); transition: transform .18s, box-shadow .18s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.fvg-go:hover { transform: translateY(-1px); box-shadow: 0 16px 28px -12px var(--c-primary, #1E7A46); }
+.fvg-go:focus-visible { outline: 3px solid color-mix(in srgb, var(--c-primary, #1E7A46) 45%, transparent); outline-offset: 3px; }
+.fvg-note { margin-top: 12px; text-align: center; font-size: 12.5px; color: var(--c-muted, #667085); }
+.fvg-mask { backdrop-filter: blur(6px); background: rgba(8, 24, 16, .55) !important; }
+@media (max-width: 520px) { .fvg-hero { padding: 22px 20px 18px; } .fvg-body { padding: 18px 20px 22px; } .fvg-title { font-size: 21px; } }
+@media (prefers-reduced-motion: reduce) { .fvg-go { transition: none; } }
