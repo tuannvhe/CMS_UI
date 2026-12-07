@@ -100,7 +100,8 @@ function PayslipSheet({ d, show }: { d: HnPayslip; show: boolean }) {
   const contractRight: [string, ReactNode][] = [
     [L('travel_allowance'), money(c('travel_allowance')?.amount)], [L('housing_allowance'), money(c('housing_allowance')?.amount)],
     [L('sport_training_allowance'), money(c('sport_training_allowance')?.amount)], [L('language_allowance'), money(c('language_allowance')?.amount)],
-    [L('fire_protection_allowance'), money(c('fire_protection_allowance')?.amount)], [L('other_allowance'), money(c('other_allowance')?.amount)],
+    [L('fire_protection_allowance'), money(c('fire_protection_allowance')?.amount)], [L('process_allowance'), money(c('process_allowance')?.amount)],
+    [L('other_allowance'), money(c('other_allowance')?.amount)],
     [L('total_contract'), money(c('total_contract')?.amount)],
   ]
 

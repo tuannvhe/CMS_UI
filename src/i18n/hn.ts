@@ -64,7 +64,7 @@ export const HN_BUNDLES = {
       hoursCol: 'Giờ', amountCol: 'Thành tiền (VND)', bHead: 'B. Các khoản trừ', netTitle: 'Lương thực nhận', inWords: 'Bằng chữ: {{text}}', print: 'In', viewTimework: 'Xem bảng chấm công', stdDays: 'Ngày công tiêu chuẩn', grossRow: 'Tổng thu nhập',
       l: {
         base_salary: 'Lương cơ bản', probation_salary: 'Lương thử việc (85%)', position_allowance: 'Phụ cấp chức vụ', attendance_allowance: 'Phụ cấp chuyên cần', seniority_allowance: 'Phụ cấp thâm niên', leave_balance: 'Phép tồn',
-        travel_allowance: 'Phụ cấp đi lại', housing_allowance: 'Phụ cấp nhà ở', sport_training_allowance: 'Phụ cấp thể thao', language_allowance: 'Phụ cấp ngôn ngữ', fire_protection_allowance: 'Phụ cấp PCCC', other_allowance: 'Phụ cấp khác', total_contract: 'Tổng lương hợp đồng',
+        travel_allowance: 'Phụ cấp đi lại', housing_allowance: 'Phụ cấp nhà ở', sport_training_allowance: 'Phụ cấp thể thao', language_allowance: 'Phụ cấp ngôn ngữ', fire_protection_allowance: 'Phụ cấp PCCC', process_allowance: 'Phụ cấp công đoạn', other_allowance: 'Phụ cấp khác', total_contract: 'Tổng lương hợp đồng',
         basic_day: 'Lương cơ bản ngày', basic_night: 'Lương cơ bản đêm', leave: 'Nghỉ phép/hiếu/hỉ/lễ CT', pn_payment: 'Thanh toán PN', paid_leave_50: 'Nghỉ hưởng lương 50%', paid_leave_70: 'Nghỉ hưởng lương 70%', compensatory_leave: 'Nghỉ bù', ot: 'OT (Làm thêm giờ)',
         other_bonus: 'Thưởng khác', meal_support: 'Hỗ trợ suất ăn', bonus_kpi: 'Thưởng đa công đoạn', tet_bonus: 'Thưởng tết', severance: 'Trợ cấp thôi việc',
         insurance: 'B1. Bảo hiểm', insurance_base: '• Lương và phụ cấp đóng BH', social_insurance: '• BHXH', health_insurance: '• BHYT', unemployment_insurance: '• BHTN', union_fee: 'B2. Phí công đoàn', personal_income_tax: 'B3. Thuế TNCN',
@@ -196,7 +196,7 @@ export const HN_BUNDLES = {
       hoursCol: 'Hours', amountCol: 'Amount (VND)', bHead: 'B. Deductions', netTitle: 'Net pay', inWords: 'In words: {{text}}', print: 'Print', viewTimework: 'View attendance sheet', stdDays: 'Standard work days', grossRow: 'Total income',
       l: {
         base_salary: 'Basic salary', probation_salary: 'Probation salary (85%)', position_allowance: 'Position allowance', attendance_allowance: 'Attendance allowance', seniority_allowance: 'Seniority allowance', leave_balance: 'Leave balance',
-        travel_allowance: 'Travel allowance', housing_allowance: 'Housing allowance', sport_training_allowance: 'Sports allowance', language_allowance: 'Language allowance', fire_protection_allowance: 'Fire safety allowance', other_allowance: 'Other allowance', total_contract: 'Total contract salary',
+        travel_allowance: 'Travel allowance', housing_allowance: 'Housing allowance', sport_training_allowance: 'Sports allowance', language_allowance: 'Language allowance', fire_protection_allowance: 'Fire safety allowance', process_allowance: 'Process allowance', other_allowance: 'Other allowance', total_contract: 'Total contract salary',
         basic_day: 'Basic salary (day)', basic_night: 'Basic salary (night)', leave: 'Leave / family events / holiday (official)', pn_payment: 'Annual leave payment', paid_leave_50: 'Leave at 50% pay', paid_leave_70: 'Leave at 70% pay', compensatory_leave: 'Compensatory leave', ot: 'OT (overtime)',
         other_bonus: 'Other bonus', meal_support: 'Meal support', bonus_kpi: 'Multi-process bonus', tet_bonus: 'Tet bonus', severance: 'Severance allowance',
         insurance: 'B1. Insurance', insurance_base: '• Salary and allowances for insurance', social_insurance: '• Social insurance', health_insurance: '• Health insurance', unemployment_insurance: '• Unemployment insurance', union_fee: 'B2. Union fee', personal_income_tax: 'B3. Personal income tax',
@@ -328,7 +328,7 @@ export const HN_BUNDLES = {
       hoursCol: '시간', amountCol: '금액(VND)', bHead: 'B. 공제 항목', netTitle: '실수령액', inWords: '한글 금액: {{text}}', print: '인쇄', viewTimework: '근태표 보기', stdDays: '기준 근무일', grossRow: '총 수입',
       l: {
         base_salary: '기본급', probation_salary: '수습 급여(85%)', position_allowance: '직책 수당', attendance_allowance: '근태 수당', seniority_allowance: '근속 수당', leave_balance: '잔여 연차',
-        travel_allowance: '교통 수당', housing_allowance: '주거 수당', sport_training_allowance: '체육 수당', language_allowance: '어학 수당', fire_protection_allowance: '소방 수당', other_allowance: '기타 수당', total_contract: '계약 급여 합계',
+        travel_allowance: '교통 수당', housing_allowance: '주거 수당', sport_training_allowance: '체육 수당', language_allowance: '어학 수당', fire_protection_allowance: '소방 수당', process_allowance: '공정 수당', other_allowance: '기타 수당', total_contract: '계약 급여 합계',
         basic_day: '주간 기본급', basic_night: '야간 기본급', leave: '연차/경조사/공휴일(정규)', pn_payment: '연차 수당', paid_leave_50: '급여 50% 휴가', paid_leave_70: '급여 70% 휴가', compensatory_leave: '대체 휴가', ot: 'OT(연장근무)',
         other_bonus: '기타 상여', meal_support: '식대 지원', bonus_kpi: '다공정 상여', tet_bonus: '설 상여', severance: '퇴직 수당',
         insurance: 'B1. 보험', insurance_base: '• 보험 대상 급여 및 수당', social_insurance: '• 사회보험', health_insurance: '• 건강보험', unemployment_insurance: '• 고용보험', union_fee: 'B2. 노조비', personal_income_tax: 'B3. 개인소득세',
