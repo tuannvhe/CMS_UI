@@ -1,0 +1,231 @@
+import { useMemo, useState } from 'react'
+import { Alert, Avatar, Button, Card, Checkbox, Col, DatePicker, Empty, Input, Popconfirm, Row, Select, Space, Tag, Typography } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import { CarOutlined, CheckOutlined, CloseOutlined, DeleteOutlined } from '@ant-design/icons'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import axios from 'axios'
+import dayjs, { type Dayjs } from 'dayjs'
+import { hySupportRequests } from '../../api/hySupportRequests'
+import type { HySupportExtra } from '../../api/hySupport'
+import { lookups } from '../../api/requests'
+import { useAuth } from '../../auth/AuthContext'
+import { PageBanner } from '../../components/PageBanner'
+import { PageTabs, usePageTab } from '../../components/PageTabs'
+import { DataTable } from '../../components/DataTable'
+import { ApproverChain, MIN_APPROVERS } from '../../components/ApproverChain'
+import { ApproverEmailWarning, approverOption, noEmailNames } from '../../components/ApproverEmailWarning'
+import { EmployeeCodeInfo } from '../../components/EmployeeCodeInfo'
+import { useApproverScope } from '../../hooks/useApproverScope'
+import { useToast } from '../../hooks/useToast'
+import { useDebouncedValue } from '../../hooks/useDebounce'
+import { foldFilter, foldText } from '../../utils/search'
+import { mergeVisible } from '../../utils/selection'
+
+const COLOR = { pending: 'processing', approved: 'success', rejected: 'error' } as const
+const dash = <span style={{ color: '#bbb' }}>—</span>
+const same = (a?: string | null, b?: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
+
+function Step({ n, title }: { n: number; title: string }) {
+  return <div className="req-step"><span className="n">{n}</span>{title}</div>
+}
+
+/** Đăng ký ngày đi HY bổ sung: cùng bố cục và line phê duyệt như đơn quên vân tay / tăng ca (chọn bộ phận → nhân viên → ngày + lý do → người duyệt theo cấp). */
+export default function HySupportRequestPage() {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { user } = useAuth()
+  const tabs = [
+    { key: 'register', label: t('req.tabRegister') },
+    { key: 'submitted', label: t('req.tabSubmitted') },
+    { key: 'waiting', label: t('hysr.tabWaiting') },
+  ]
+  const [tab, setTab] = usePageTab(tabs)
+  const [month, setMonth] = useState<Dayjs>(dayjs())
+  const m = month.format('YYYYMM')
+
+  const [department, setDepartment] = useState<string>()
+  const [checked, setChecked] = useState<string[]>([])
+  const [manual, setManual] = useState('')
+  const [filter, setFilter] = useState('')
+  const dFilter = useDebouncedValue(filter)
+  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
+  const [reason, setReason] = useState('')
+  const [apOne, setApOne] = useState<string>()
+  const [apTwo, setApTwo] = useState<string>()
+  const [apThree, setApThree] = useState<string>()
+
+  const staleLong = 10 * 60 * 1000
+  const me = useQuery({ queryKey: ['hy-support-req', 'me'], queryFn: hySupportRequests.me, retry: false, refetchInterval: 60_000 })
+  const departments = useQuery({ queryKey: ['req', 'departments'], queryFn: lookups.departments, staleTime: staleLong })
+  const employees = useQuery({ queryKey: ['req', 'employees', department], queryFn: () => lookups.employees(department!), enabled: !!department, staleTime: 60 * 1000 })
+  const { scope: approverScope, inferred } = useApproverScope(department, manual)
+  const approvers = useQuery({ queryKey: ['req', 'approvers', approverScope], queryFn: () => lookups.approvers(approverScope!), enabled: !!approverScope, staleTime: 60 * 1000 })
+  const list = useQuery({ queryKey: ['hy-support-req', 'list', m], queryFn: () => hySupportRequests.list(m), retry: false, placeholderData: (p) => p })
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['hy-support-req'] }); qc.invalidateQueries({ queryKey: ['hy-support'] }) }
+  const errText = (e: unknown) => {
+    const d = axios.isAxiosError(e) ? e.response?.data : undefined
+    return t(`hysr.err.${d?.detail ?? d?.title}`, { defaultValue: t('hysr.err.generic') })
+  }
+
+  const visibleEmployees = useMemo(() => {
+    const f = foldText(dFilter.trim())
+    return (employees.data ?? []).filter((e) => !f || foldText(e.label).includes(f))
+  }, [employees.data, dFilter])
+  const manualIds = manual.split(/[,\s;]+/).map((s) => s.trim()).filter(Boolean)
+  const allIds = Array.from(new Set([...checked, ...manualIds]))
+  const approverOptions = (approvers.data ?? []).map(approverOption)
+  const isAdmin = !!me.data?.isAdmin
+  const approversOk = isAdmin || [apOne, apTwo, apThree].filter(Boolean).length >= MIN_APPROVERS
+  const canAdd = allIds.length > 0 && !!range && reason.trim().length >= 5 && approversOk
+
+  const register = useMutation({
+    mutationFn: () => hySupportRequests.register(allIds.join('\n'), range![0].format('YYYY-MM-DD'), range![1].format('YYYY-MM-DD'), reason.trim(), [apOne, apTwo, apThree]),
+    onSuccess: (r) => {
+      if (r.added > 0) toast.success(t(isAdmin ? 'hysr.addedAdmin' : 'hysr.sent', { added: r.added })); else toast.warning(t('hysr.sentNone'))
+      if (r.duplicate) toast.warning(t('hys.extra.dup', { count: r.duplicate }))
+      if (r.notFound.length) toast.warning(t('hysr.skipped', { list: r.notFound.slice(0, 5).join(', ') }))
+      setChecked([]); setManual(''); setReason(''); refresh()
+    },
+    onError: (e) => toast.error(errText(e)),
+  })
+  const approve = useMutation({ mutationFn: (ids: number[]) => hySupportRequests.approve(ids), onSuccess: () => { toast.success(t('hysr.approved')); refresh() }, onError: (e) => toast.error(errText(e)) })
+  const reject = useMutation({ mutationFn: (v: { id: number; reason: string }) => hySupportRequests.reject([v.id], v.reason), onSuccess: () => { toast.success(t('hysr.rejected')); refresh() }, onError: (e) => toast.error(errText(e)) })
+  const cancel = useMutation({ mutationFn: (id: number) => hySupportRequests.cancel(id), onSuccess: () => { toast.success(t('hysr.cancelled')); refresh() }, onError: (e) => toast.error(errText(e)) })
+
+  const [rejectReason, setRejectReason] = useState('')
+  const myId = (user?.userId ?? '').toString()
+  const isMyTurn = (r: HySupportExtra) => r.status === 'pending' && r.step >= 1 && same(r.approverIds?.[r.step - 1], myId)
+
+  const cols = useMemo<ColumnsType<HySupportExtra>>(() => [
+    { title: t('hys.col.code'), dataIndex: 'employeeId', key: 'employeeId', width: 110 },
+    { title: t('hys.col.name'), dataIndex: 'fullName', key: 'fullName', width: 190, render: (v: string | null) => v ? <b>{v}</b> : dash },
+    { title: t('hys.col.dept'), dataIndex: 'department', key: 'department', width: 190, render: (v: string | null) => v || dash },
+    { title: t('hys.extra.date'), dataIndex: 'date', key: 'date', width: 105, render: (v: string) => dayjs(v).format('DD/MM/YYYY') },
+    { title: t('hys.extra.reason'), dataIndex: 'reason', key: 'reason', width: 220, ellipsis: { showTitle: true } },
+    { title: t('hysr.by'), dataIndex: 'createdBy', key: 'createdBy', width: 100, render: (v: string | null) => v || dash },
+    {
+      title: t('req.sectionApprovers'), key: 'approvers', width: 300,
+      render: (_: unknown, r: HySupportExtra) => {
+        const used = [0, 1, 2].filter((i) => r.approverIds?.[i])
+        if (used.length === 0) return dash
+        return (
+          <div style={{ display: 'grid', gap: 4 }}>
+            {used.map((i) => {
+              const st = r.status === 'approved' || (r.status === 'pending' && i + 1 < r.step) ? 'success' : r.status === 'pending' && i + 1 === r.step ? 'processing' : r.status === 'rejected' ? 'default' : 'default'
+              const label = st === 'success' ? t('req.status.approved') : st === 'processing' ? t('req.status.waiting') : '—'
+              return (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 98, flex: 'none', whiteSpace: 'nowrap', fontSize: 12, color: 'var(--c-muted)' }}>{t('req.approverLevel', { n: i + 1 })}</span>
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.approverNames[i]}>{r.approverNames[i] || r.approverIds[i]}</span>
+                  <Tag color={st} variant="filled" style={{ margin: 0 }}>{label}</Tag>
+                </div>
+              )
+            })}
+          </div>
+        )
+      },
+    },
+    { title: t('hysr.status'), dataIndex: 'status', key: 'status', width: 120, render: (v: 'pending' | 'approved' | 'rejected', r: HySupportExtra) => <Tag color={COLOR[v]} variant="filled" title={v === 'rejected' ? r.rejectReason ?? '' : ''}>{t(`hysr.st.${v}`)}{v === 'rejected' && r.rejectReason ? `: ${r.rejectReason}` : ''}</Tag> },
+    {
+      title: '', key: 'action', width: 170, fixed: 'right',
+      render: (_: unknown, r: HySupportExtra) => (
+        <Space size={4}>
+          {isMyTurn(r) && <Button size="small" type="primary" icon={<CheckOutlined />} loading={approve.isPending} onClick={() => approve.mutate([r.id])}>{t('hysr.approve')}</Button>}
+          {isMyTurn(r) && (
+            <Popconfirm title={<Input size="small" autoFocus maxLength={100} placeholder={t('hysr.rejectReason')} onChange={(e) => setRejectReason(e.target.value)} />} okText={t('hysr.reject')}
+              okButtonProps={{ danger: true }} onConfirm={() => { if (rejectReason.trim()) reject.mutate({ id: r.id, reason: rejectReason.trim() }); else toast.warning(t('hysr.rejectReason')) }} onCancel={() => setRejectReason('')}>
+              <Button size="small" danger icon={<CloseOutlined />} />
+            </Popconfirm>
+          )}
+          {r.status === 'pending' && same(r.createdBy, myId) && (
+            <Popconfirm title={t('hysr.cancelConfirm')} onConfirm={() => cancel.mutate(r.id)}><Button size="small" icon={<DeleteOutlined />} /></Popconfirm>
+          )}
+        </Space>
+      ),
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [t, myId, approve.isPending])
+
+  const rows = list.data ?? []
+  const shown = tab === 'waiting' ? rows.filter(isMyTurn) : rows
+  const waiting = me.data?.waitingForMe ?? 0
+
+  return (
+    <div className="page wide">
+      <PageBanner
+        avatar={<Avatar size={56} icon={<CarOutlined />} style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }} />}
+        title={t('nav.hySupportRequest')} subtitle={t('nav.hySupportRequestDesc')}
+        chips={[`1 · ${t('req.sectionEmployees')}`, `2 · ${t('hysr.sectionDays')}`, `3 · ${t('req.sectionApprovers')}`, `4 · ${t('hysr.send')}`]}
+      />
+      <PageTabs items={tabs.map((x) => (x.key === 'waiting' && waiting > 0 ? { ...x, label: `${x.label} (${waiting})` } : x))} active={tab} onChange={setTab} />
+      {tab === 'register' && (
+        <Card style={{ marginBottom: 16 }}>
+          <Alert type="info" showIcon style={{ marginBottom: 14 }} title={isAdmin ? t('hysr.hintAdmin') : t('hysr.hint')} />
+          <Row gutter={[16, 16]}>
+            <Col xs={24} xl={10}><div className="req-panel">
+              <Step n={1} title={t('req.sectionEmployees')} />
+              <Select showSearch filterOption={foldFilter()} allowClear style={{ width: '100%', marginBottom: 10 }} placeholder={t('req.deptPlaceholder')}
+                value={department} onChange={(v) => { setDepartment(v); setChecked([]); setApOne(undefined); setApTwo(undefined); setApThree(undefined); setFilter('') }}
+                onClear={() => { setDepartment(undefined); setChecked([]) }} loading={departments.isLoading} options={(departments.data ?? []).map((d) => ({ value: d, label: d }))} />
+              {department && (
+                <>
+                  <Space style={{ marginBottom: 8 }} wrap>
+                    <Input allowClear placeholder={t('req.filterEmp')} value={filter} onChange={(e) => setFilter(e.target.value)} style={{ width: 200 }} />
+                    <Button size="small" onClick={() => setChecked(Array.from(new Set([...checked, ...visibleEmployees.map((e) => e.value)])))}>{t('req.selectAll')}</Button>
+                    <Button size="small" onClick={() => setChecked([])}>{t('req.clearAll')}</Button>
+                    <Typography.Text type="secondary">{t('req.countSelected', { n: checked.length, total: employees.data?.length ?? 0 })}</Typography.Text>
+                  </Space>
+                  <div className="req-emp-list">
+                    {employees.isLoading ? null : visibleEmployees.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} /> : (
+                      <Checkbox.Group value={checked} onChange={(v) => setChecked(mergeVisible(checked, visibleEmployees.map((e) => e.value), v as string[]))}>
+                        {visibleEmployees.map((e) => <Checkbox key={e.value} value={e.value}>{e.label}</Checkbox>)}
+                      </Checkbox.Group>
+                    )}
+                  </div>
+                </>
+              )}
+              <Input style={{ marginTop: 10 }} allowClear value={manual} onChange={(e) => setManual(e.target.value)} placeholder={t('req.manualIds')} addonBefore={t('att.empId')} />
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('req.manualHint')}</Typography.Text>
+              <EmployeeCodeInfo value={manual} />
+            </div></Col>
+
+            <Col xs={24} md={12} xl={7}><div className="req-panel">
+              <Step n={2} title={t('hysr.sectionDays')} />
+              <Space orientation="vertical" style={{ width: '100%' }} size={10}>
+                <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" value={range} onChange={(v) => setRange(v && v[0] && v[1] ? [v[0], v[1]] : null)}
+                  disabledDate={(d) => d.isAfter(dayjs(), 'day') || d.isBefore(dayjs().subtract(62, 'day'), 'day')} />
+                {range && <Typography.Text>{t('req.total')}: <b>{range[1].diff(range[0], 'day') + 1}</b> {t('hysr.days')}</Typography.Text>}
+                <Input.TextArea rows={3} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('hysr.reasonPh')} />
+              </Space>
+            </div></Col>
+
+            <Col xs={24} md={12} xl={7}><div className="req-panel">
+              <Step n={3} title={t('req.sectionApprovers')} />
+              <Space orientation="vertical" style={{ width: '100%' }} size={10}>
+                <ApproverChain count={3} values={[apOne, apTwo, apThree]} disabled={!approverScope}
+                  onChange={([a, b, c]) => { setApOne(a); setApTwo(b); setApThree(c) }} options={() => approverOptions} />
+                {inferred && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('req.scopeOf', { scope: inferred })}</Typography.Text>}
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('req.approverHint')}</Typography.Text>
+                <ApproverEmailWarning names={noEmailNames(approvers.data, [apOne, apTwo, apThree])} />
+                <div className="req-summary">
+                  {allIds.length > 0 && <span className="chip">{t('req.countSelectedShort', { n: allIds.length })}</span>}
+                  {range && <span className="chip">{range[0].format('DD/MM')} – {range[1].format('DD/MM/YYYY')}</span>}
+                </div>
+                <Button type="primary" size="large" block disabled={!canAdd} loading={register.isPending} onClick={() => register.mutate()}>
+                  {t('hysr.send')}{allIds.length > 0 ? ` (${allIds.length})` : ''}
+                </Button>
+              </Space>
+            </div></Col>
+          </Row>
+        </Card>
+      )}
+      <div className="list-table">
+        <DataTable<HySupportExtra> rowKey="id" size="small" sticky={false} loading={list.isFetching} columns={cols} dataSource={tab === 'register' ? shown.filter((r) => same(r.createdBy, myId)) : shown}
+          scroll={{ x: 1500 }} filterResetKey={`${m}${tab}`} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('hys.extra.empty')} /> }}
+          toolbar={<Space wrap><Typography.Text strong>{tab === 'waiting' ? t('hysr.tabWaiting') : t('hysr.list')}</Typography.Text><DatePicker picker="month" allowClear={false} value={month} onChange={(v) => v && setMonth(v)} format="MM/YYYY" /></Space>} />
+      </div>
+    </div>
+  )
+}
