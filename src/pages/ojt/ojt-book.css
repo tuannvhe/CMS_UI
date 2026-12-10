@@ -319,3 +319,8 @@
 .bk-deco-pen { width: 120px; left: 4px; bottom: 6px; }
 .bk-deco-plant { width: 100px; right: 12px; bottom: 8px; }
 @container (max-width: 999px) { .bk-deco-i { display: none; } }
+
+/* Khung chi tiet luon du chieu cao man hinh, panel Thong tin khong bi cat khi tab ngan */
+.ojt-pp-dock { min-height: max(560px, calc(100vh - 230px)); }
+.ojt-pp-main { align-self: stretch; }
+@media (max-width: 1100px) { .ojt-pp-dock { min-height: 0; } }

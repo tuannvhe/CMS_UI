@@ -84,7 +84,7 @@ function DayEditor({ day, onSave, onCancel }: { day: OjtDay; onSave: BookProps['
   return (
     <div className="bk-editor">
       <label>{t('ojt.content')} <em>*</em></label>
-      <Ruled autoFocus maxLength={2000} value={content} placeholder={t('ojt.contentPh')} onChange={setContent} />
+      <Ruled autoFocus maxLength={4000} value={content} placeholder={t('ojt.contentPh')} onChange={setContent} />
       <label className="bk-hard">{t('ojt.difficultyAsk')}</label>
       <Ruled maxLength={1000} value={difficulty} onChange={setDifficulty} />
       <div className={`bk-hint${vi ? ' warn' : ''}`}>{blocked ? t('ojt.viBlocked') : vi ? t('ojt.enBannerWarn') : t('ojt.enBannerText')}</div>

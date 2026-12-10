@@ -76,10 +76,10 @@ export function OjtNotebook({ open, date, dayNo, dayTotal, mentorName, initial, 
           </aside>
           <section className="ojt-form-main">
             <label className="ojt-sec-title" htmlFor="ojt-content">{t('ojt.content')} <em>*</em></label>
-            <textarea id="ojt-content" className="ojt-field ojt-field-main" maxLength={2000} autoFocus value={content}
+            <textarea id="ojt-content" className="ojt-field ojt-field-main" maxLength={4000} autoFocus value={content}
               placeholder={t('ojt.contentPh')} onChange={(e) => setContent(e.target.value)} />
             {looksVietnamese(content) && <div className="ojt-vi-warn" role="alert">{t('ojt.viWarn')}</div>}
-            <div className={`ojt-count${content.length > 1800 ? ' hot' : ''}`}>{content.length} / 2000</div>
+            <div className={`ojt-count${content.length > 3600 ? ' hot' : ''}`}>{content.length} / 4000</div>
 
             <label className="ojt-sec-title ojt-sec-2" htmlFor="ojt-diff">{t('ojt.difficultyAsk')}</label>
             <textarea id="ojt-diff" className="ojt-field ojt-field-sub" maxLength={1000} value={difficulty}
