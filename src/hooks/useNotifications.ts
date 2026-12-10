@@ -55,13 +55,24 @@ export function useNotifications(take = 30) {
       if (qaTimer) return
       qaTimer = setTimeout(() => { qaTimer = undefined; qc.invalidateQueries({ queryKey: ['qa'] }) }, 1500)
     })
-    conn.onreconnected(() => { qc.invalidateQueries({ queryKey: KEY }); qc.invalidateQueries({ queryKey: ['qa'] }) })
+    // CCCD vừa lưu / sửa / xoá (cả hai nhà máy BN và HY): màn ký nhân viên mới (danh sách, thông tin người đang ký) và danh sách CCCD tải lại ngay
+    let idTimer: ReturnType<typeof setTimeout> | undefined
+    conn.on('idcard', () => {
+      if (idTimer) return
+      idTimer = setTimeout(() => {
+        idTimer = undefined
+        void qc.invalidateQueries({ queryKey: ['onb'] })
+        void qc.invalidateQueries({ queryKey: ['id-cards', 'list'] })
+      }, 700)
+    })
+    conn.onreconnected(() => { qc.invalidateQueries({ queryKey: KEY }); qc.invalidateQueries({ queryKey: ['qa'] }); qc.invalidateQueries({ queryKey: ['onb'] }) })
 
     let stopped = false
     conn.start().catch(() => { /* API chưa sẵn sàng: bỏ qua, danh sách vẫn được làm mới định kỳ */ })
     return () => {
       stopped = true
       if (qaTimer) clearTimeout(qaTimer)
+      if (idTimer) clearTimeout(idTimer)
       if (stopped && conn.state !== HubConnectionState.Disconnected) void conn.stop()
     }
   }, [qc, toast, uid])

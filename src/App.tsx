@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+﻿import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { COMMUNITY_UI, PERSON_PAY_UI } from './config/features'
 import { Spin } from 'antd'
 import { useAuth } from './auth/AuthContext'
@@ -95,6 +95,7 @@ import PayrollPage from './pages/payroll/PayrollPage'
 import PayrollConfigPage from './pages/payroll/PayrollConfigPage'
 import PayrollRetroPage from './pages/payroll/PayrollRetroPage'
 import RequestWindowsPage from './pages/payroll/RequestWindowsPage'
+import ErpRequestSyncPage from './pages/payroll/ErpRequestSyncPage'
 import OtOpPositionsPage from './pages/payroll/OtOpPositionsPage'
 import AttendanceScopesPage from './pages/system/AttendanceScopesPage'
 import DataTranslationsPage from './pages/system/DataTranslationsPage'
@@ -107,7 +108,10 @@ import OvertimeOverlapPage from './pages/requests/OvertimeOverlapPage'
 import DataHealthPage from './pages/org/DataHealthPage'
 import HrDashboardPage from './pages/org/HrDashboardPage'
 import HyOrdersPage from './pages/trips/HyOrdersPage'
+import HySupportRequestPage from './pages/trips/HySupportRequestPage'
 import IdCardsPage from './pages/org/IdCardsPage'
+import IdCardLookupPage from './pages/org/IdCardLookupPage'
+import HySupportPage from './pages/org/HySupportPage'
 import OnboardingSignPage from './pages/org/OnboardingSignPage'
 import OnboardingFormsPage from './pages/org/OnboardingFormsPage'
 import AdminUnitsPage from './pages/org/AdminUnitsPage'
@@ -225,6 +229,7 @@ const IMPLEMENTED = new Set([
   '/org/health',
   '/org/dashboard',
   '/trips/hy-orders',
+  '/trips/hy-support-request',
   '/org/id-cards',
   '/org/onboarding-sign',
   '/org/onboarding-forms',
@@ -351,6 +356,7 @@ export default function App() {
         <Route path="payslip/import" element={<RequireAdmin><PayslipImportPage /></RequireAdmin>} />
         <Route path="payroll" element={<RequireAdmin><PayrollPage /></RequireAdmin>} />
         <Route path="payroll/config" element={<RequireAdmin><PayrollConfigPage /></RequireAdmin>} />
+        <Route path="system/erp-sync" element={<RequireAdmin><ErpRequestSyncPage /></RequireAdmin>} />
         <Route path="attendance/request-windows" element={<RequireAdmin><RequestWindowsPage /></RequireAdmin>} />
         <Route path="attendance/ot-op-positions" element={<RequireAdmin><OtOpPositionsPage /></RequireAdmin>} />
         <Route path="payroll/retro" element={<RequireAdmin><PayrollRetroPage /></RequireAdmin>} />
@@ -360,7 +366,10 @@ export default function App() {
         <Route path="attendance/complaints" element={<RequireStaff><ComplaintsPage /></RequireStaff>} />
         <Route path="attendance/complaints/manage" element={<RequireAdmin><ComplaintsManagePage /></RequireAdmin>} />
         <Route path="trips/hy-orders" element={<RequireStaff><HyOrdersPage /></RequireStaff>} />
+        <Route path="trips/hy-support-request" element={<RequireStaff><HySupportRequestPage /></RequireStaff>} />
         <Route path="org/id-cards" element={<RequireAdmin><IdCardsPage /></RequireAdmin>} />
+        <Route path="org/id-card-lookup" element={<RequireAdmin><IdCardLookupPage /></RequireAdmin>} />
+        <Route path="org/hy-support" element={<RequireAdmin><HySupportPage /></RequireAdmin>} />
         <Route path="org/onboarding-sign" element={<RequireAdmin><OnboardingSignPage /></RequireAdmin>} />
         <Route path="org/onboarding-forms" element={<RequireAdmin><OnboardingFormsPage /></RequireAdmin>} />
         <Route path="org/admin-units" element={<RequireAdmin><AdminUnitsPage /></RequireAdmin>} />

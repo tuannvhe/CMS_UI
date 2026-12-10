@@ -40,6 +40,8 @@ export interface AttendanceDay {
   totalOt: number
   /** Đi Hưng Yên trong ngày (đã đăng ký và được xác nhận): day | night | both; null = không đi. */
   hungYen?: 'day' | 'night' | 'both' | null
+  /** Có lượt chấm ở máy chấm công Hưng Yên trong ngày (người trong danh sách hỗ trợ, không tính ở trọ); chỉ để tích, không đổi cách tính công. */
+  hyScan?: boolean
   /** Ngày thuộc một đợt công tác đã xác nhận (đăng ký công tác) */
   businessTrip?: boolean
   /** Ngày làm bù (danh sách ngày làm bù đang bật) */
@@ -123,7 +125,7 @@ export const sumColumns = (rows: AttendanceDay[]): ColumnSums => {
     'leaveAnnual', 'leaveUnpaid', 'leaveInsurance', 'leaveMaternity', 'leaveSpecial'] as const
   const out: ColumnSums = {}
   for (const k of keys) out[k] = rows.reduce((s, r) => s + (r[k] ?? 0), 0)
-  out.hungYenDays = rows.filter((r) => !!r.hungYen).length   // tổng số ngày đi Hưng Yên
+  out.hungYenDays = rows.filter((r) => !!r.hungYen || !!r.hyScan).length   // tổng số ngày đi Hưng Yên (đăng ký xác nhận hoặc có lượt chấm ở máy HY)
   return out
 }
 

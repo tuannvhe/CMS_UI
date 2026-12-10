@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+﻿import type { ReactNode } from 'react'
 import { COMMUNITY_UI, PERSON_PAY_UI } from './features'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -96,12 +96,11 @@ export const WORKSPACES: Workspace[] = [
       { key: 'goOut', path: '/go-out', labelKey: 'nav.goOut', descKey: 'nav.goOutDesc', icon: <LogoutOutlined /> },
       { key: 'lateForm', path: '/late-forms', labelKey: 'nav.lateForm', descKey: 'nav.lateFormDesc', icon: <ClockCircleOutlined /> },
       { key: 'earlyForm', path: '/early-forms', labelKey: 'nav.earlyForm', descKey: 'nav.earlyFormDesc', icon: <RollbackOutlined /> },
+      { key: 'hySupportRequest', path: '/trips/hy-support-request', labelKey: 'nav.hySupportRequest', descKey: 'nav.hySupportRequestDesc', icon: <CarOutlined /> },
       { key: 'hyOrders', path: '/trips/hy-orders', labelKey: 'nav.hyOrders', descKey: 'nav.hyOrdersDesc', icon: <CarOutlined /> },
       { key: 'mealRegister', path: '/meals/register', labelKey: 'nav.mealRegister', descKey: 'nav.mealRegisterDesc', icon: <CoffeeOutlined /> },
       { key: 'foodVote', path: '/meals/vote', labelKey: 'nav.foodVote', descKey: 'nav.foodVoteDesc', icon: <CoffeeOutlined /> },
       { key: 'foodVoteManage', path: '/meals/vote/manage', labelKey: 'nav.foodVoteManage', descKey: 'nav.foodVoteManageDesc', icon: <CoffeeOutlined />, adminOnly: true },
-      { key: 'trainingScan', path: '/training/scan', labelKey: 'nav.trainingScan', descKey: 'nav.trainingScanDesc', icon: <ReadOutlined /> },
-      { key: 'trainingManage', path: '/training/manage', labelKey: 'nav.trainingManage', descKey: 'nav.trainingManageDesc', icon: <TeamOutlined />, adminOnly: true },
       { key: 'businessTrips', path: '/trips/business', labelKey: 'nav.businessTrips', descKey: 'nav.businessTripsDesc', icon: <CompassOutlined /> },
     ],
   },
@@ -161,6 +160,8 @@ export const WORKSPACES: Workspace[] = [
       { key: 'dataHealth', path: '/org/health', labelKey: 'nav.dataHealth', descKey: 'nav.dataHealthDesc', icon: <MedicineBoxOutlined />, adminOnly: true },
       { key: 'transfers', path: '/org/transfers', labelKey: 'nav.transfers', descKey: 'nav.transfersDesc', icon: <SwapOutlined />, adminOnly: true },
       { key: 'idCards', path: '/org/id-cards', labelKey: 'nav.idCards', descKey: 'nav.idCardsDesc', icon: <IdcardOutlined />, adminOnly: true },
+      { key: 'idCardLookup', path: '/org/id-card-lookup', labelKey: 'nav.idCardLookup', descKey: 'nav.idCardLookupDesc', icon: <EyeOutlined />, adminOnly: true },
+      { key: 'hySupport', path: '/org/hy-support', labelKey: 'nav.hySupport', descKey: 'nav.hySupportDesc', icon: <TeamOutlined />, adminOnly: true },
       { key: 'onboardingSign', path: '/org/onboarding-sign', labelKey: 'nav.onboardingSign', descKey: 'nav.onboardingSignDesc', icon: <EditOutlined />, adminOnly: true },
       { key: 'onboardingForms', path: '/org/onboarding-forms', labelKey: 'nav.onboardingForms', descKey: 'nav.onboardingFormsDesc', icon: <FileDoneOutlined />, adminOnly: true },
       { key: 'adminUnits', path: '/org/admin-units', labelKey: 'nav.adminUnits', descKey: 'nav.adminUnitsDesc', icon: <EnvironmentOutlined />, adminOnly: true },
@@ -211,6 +212,7 @@ export const WORKSPACES: Workspace[] = [
       { key: 'attendanceScopes', path: '/system/attendance-scopes', labelKey: 'nav.attendanceScopes', descKey: 'nav.attendanceScopesDesc', icon: <EyeOutlined />, adminOnly: true },
       { key: 'mailTemplates', path: '/system/mail-templates', labelKey: 'nav.mailTemplates', descKey: 'nav.mailTemplatesDesc', icon: <MailOutlined />, adminOnly: true },
       { key: 'dataTranslations', path: '/system/translations', labelKey: 'nav.dataTranslations', descKey: 'nav.dataTranslationsDesc', icon: <TranslationOutlined />, adminOnly: true },
+      { key: 'erpRequestSync', path: '/system/erp-sync', labelKey: 'nav.erpRequestSync', descKey: 'nav.erpRequestSyncDesc', icon: <SwapOutlined />, adminOnly: true },
       { key: 'dataRecovery', path: '/system/data', labelKey: 'nav.dataRecovery', descKey: 'nav.dataRecoveryDesc', icon: <DatabaseOutlined />, adminOnly: true },
       { key: 'access', path: '/system/access', labelKey: 'nav.access', descKey: 'nav.accessDesc', icon: <LineChartOutlined />, adminOnly: true },
       { key: 'audit', path: '/system/audit', labelKey: 'nav.audit', descKey: 'nav.auditDesc', icon: <AuditOutlined />, adminOnly: true },
@@ -228,6 +230,8 @@ export const WORKSPACES: Workspace[] = [
       { key: 'swapDays', path: '/other/swap-days', labelKey: 'nav.swapDays', descKey: 'nav.swapDaysDesc', icon: <RetweetOutlined />, adminOnly: true },
       { key: 'workSpecial', path: '/other/work-special', labelKey: 'nav.workSpecial', descKey: 'nav.workSpecialDesc', icon: <TeamOutlined />, adminOnly: true },
       { key: 'exerciseSeasons', path: '/exercise/seasons', labelKey: 'nav.exerciseSeasons', descKey: 'nav.exerciseSeasonsDesc', icon: <ThunderboltOutlined />, adminOnly: true },
+      { key: 'trainingScan', path: '/training/scan', labelKey: 'nav.trainingScan', descKey: 'nav.trainingScanDesc', icon: <ReadOutlined /> },
+      { key: 'trainingManage', path: '/training/manage', labelKey: 'nav.trainingManage', descKey: 'nav.trainingManageDesc', icon: <TeamOutlined />, adminOnly: true },
     ],
   },
   {

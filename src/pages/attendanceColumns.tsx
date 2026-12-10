@@ -90,7 +90,8 @@ export function detailColumns(t: TFunction, opts: { withEmployee: boolean; toggl
     // Cột cuối bảng: có đi Hưng Yên trong ngày thì hiện dấu tích (rê chuột để xem ca ngày / ca đêm).
     {
       title: t('att.hungYen'), dataIndex: 'hungYen', width: 80, align: 'center', className: 'g-info',
-      render: (v: AttendanceDay['hungYen']) => (v ? <CheckOutlined title={t(`att.hy.${v}`)} style={{ color: '#12B76A', fontWeight: 700 }} aria-label={t('att.hungYen')} /> : ''),
+      // Dấu tích: đăng ký đi HY đã xác nhận HOẶC có lượt chấm ở máy chấm công HY (không phân ngày / đêm)
+      render: (v: AttendanceDay['hungYen'], r: AttendanceDay) => (v || r.hyScan ? <CheckOutlined title={v ? t(`att.hy.${v}`) : t('att.hyScanTip')} style={{ color: '#12B76A', fontWeight: 700 }} aria-label={t('att.hungYen')} /> : ''),
     },
     ...(opts.withEmployee ? [{ title: t('attFlag.col'), width: 230, className: 'g-info', render: (_: unknown, r: AttendanceDay) => flagCell(t, r) } as ColumnsType<AttendanceDay>[number]] : []),
   ]
