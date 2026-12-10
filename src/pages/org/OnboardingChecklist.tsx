@@ -37,8 +37,24 @@ export function OnbChecklistInline({ employeeId, isAdmin }: { employeeId: string
   if (items.length === 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('onb.none')} />
 
   const sheets = Array.from(new Set(items.map((c) => c.sheet)))
+  // Tick / bỏ tick cả danh sách một lần (mục nhân viên đã xác nhận nhận thì chỉ Admin mới bỏ được)
+  const editable = items.filter((c) => !c.received || isAdmin)
+  const allOn = editable.length > 0 && editable.every((c) => c.delivered)
+  const toggleAll = () => {
+    const cur = qc.getQueryData<OnbDetail>(detailKey(employeeId))
+    if (!cur) return
+    const on = !allOn
+    const next = cur.checklist.map((x) => (!x.received || isAdmin ? { ...x, delivered: on } : x))
+    qc.setQueryData<OnbDetail>(detailKey(employeeId), { ...cur, checklist: next })
+    save.mutate(next)
+  }
   return (
     <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+      <div style={{ flexBasis: '100%' }}>
+        <Checkbox checked={allOn} indeterminate={!allOn && editable.some((c) => c.delivered)} disabled={editable.length === 0} onChange={toggleAll}>
+          <b>{allOn ? t('onb.untickAll') : t('onb.tickAll')}</b>
+        </Checkbox>
+      </div>
       {sheets.map((sh) => (
         <div key={sh} style={{ flex: '1 1 380px', minWidth: 320 }}>
           <div style={{ fontWeight: 600, marginBottom: 6 }}>

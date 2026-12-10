@@ -40,6 +40,32 @@ const setNativeValue = (el: HTMLInputElement | HTMLTextAreaElement, v: string) =
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+/**
+ * Máy quét kiểu bàn phím gửi MÃ PHÍM vật lý (giả định bàn phím Mỹ), còn Windows dịch mã phím ra chữ theo bộ gõ đang bật CHO TỪNG CỬA SỔ.
+ * Nếu riêng cửa sổ Chrome đang để bàn phím Tiếng Việt của Windows (hàng số 1→ă, 2→â, 3→ê, 4→ô, 5–9→dấu, 0→đ, [→ư, ]→ơ) thì số CCCD,
+ * ngày sinh… thành ký tự lạ, trong khi Edge (bàn phím ENG) vẫn đúng. Trên ô quét: đọc lại ký tự theo bàn phím Mỹ từ e.code.
+ * Chữ có dấu thật của QR do máy quét gõ bằng Alt + số (không qua đây, vì có Alt) nên không bị ảnh hưởng.
+ */
+const US_KEYS: Record<string, [string, string]> = {
+  Digit1: ['1', '!'], Digit2: ['2', '@'], Digit3: ['3', '#'], Digit4: ['4', '$'], Digit5: ['5', '%'],
+  Digit6: ['6', '^'], Digit7: ['7', '&'], Digit8: ['8', '*'], Digit9: ['9', '('], Digit0: ['0', ')'],
+  Minus: ['-', '_'], Equal: ['=', '+'], BracketLeft: ['[', '{'], BracketRight: [']', '}'], Backslash: ['\\', '|'],
+  Semicolon: [';', ':'], Quote: ["'", '"'], Backquote: ['`', '~'], Comma: [',', '<'], Period: ['.', '>'], Slash: ['/', '?'],
+}
+/** Ký tự bàn phím Mỹ của phím này nếu bộ gõ đang bật cho ra chữ KHÁC (hoặc phím chết / đang soạn IME); null = để trình duyệt tự xử lý. */
+const usLayoutChar = (e: KeyboardEvent): string | null => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null
+  const caps = e.getModifierState('CapsLock')
+  let us: string | undefined
+  const m = /^Key([A-Z])$/.exec(e.code)
+  if (m) us = e.shiftKey !== caps ? m[1] : m[1].toLowerCase()
+  else { const k = US_KEYS[e.code]; if (k) us = k[e.shiftKey ? 1 : 0] }
+  if (!us) return null
+  if (e.key === us) return null
+  if (m && e.key.length === 1 && e.key.toLowerCase() === us.toLowerCase()) return null   // chỉ khác hoa/thường: để logic Caps Lock xử lý
+  return e.key.length === 1 || e.key === 'Dead' ? us : null
+}
+
 /** Nhận ra máy quét theo tốc độ gõ: từ SCAN_MIN ký tự liền nhau, mỗi phím cách phím trước không quá SCAN_GAP ms (người gõ tay chậm hơn nhiều). */
 const SCAN_GAP = 50
 const SCAN_MIN = 6
@@ -86,14 +112,15 @@ function IdCardScanBox({ processing, onScan, inputRef, placeholder, ready, scann
   useEffect(() => {
     const catchScan = (e: KeyboardEvent, el: HTMLElement) => {
       if (e.key === 'Shift' || e.key === 'CapsLock') return   // máy quét bấm Shift trước chữ HOA: không tính là ngắt chuỗi
-      if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.repeat || e.isComposing) {
+      const key = usLayoutChar(e) ?? e.key
+      if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) || e.ctrlKey || e.metaKey || e.altKey || key.length !== 1 || e.repeat || e.isComposing) {
         burst.current = null
         return
       }
       const now = e.timeStamp
       const b = burst.current
-      if (!b || b.el !== el || now - b.last > SCAN_GAP) burst.current = { el, before: el.value, text: e.key, last: now, caps: e.getModifierState('CapsLock') }
-      else { b.text += e.key; b.last = now; if (e.getModifierState('CapsLock')) b.caps = true }
+      if (!b || b.el !== el || now - b.last > SCAN_GAP) burst.current = { el, before: el.value, text: key, last: now, caps: e.getModifierState('CapsLock') }
+      else { b.text += key; b.last = now; if (e.getModifierState('CapsLock')) b.caps = true }
       const cur = burst.current
       const ta = inputRef.current
       if (!cur || !ta || cur.text.length < SCAN_MIN || !/^\d/.test(cur.text)) return
@@ -119,19 +146,25 @@ function IdCardScanBox({ processing, onScan, inputRef, placeholder, ready, scann
         return
       }
       const el = document.activeElement as HTMLElement | null
+      if (el && el === inputRef.current && !modalOpen()) {
+        const us = usLayoutChar(e)
+        if (us) { e.preventDefault(); if (e.getModifierState('CapsLock')) caps.current = true; setNativeValue(el as HTMLTextAreaElement, (el as HTMLTextAreaElement).value + us) }
+        return
+      }
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) {
         if (el !== inputRef.current && !modalOpen()) catchScan(e, el)
         return
       }
       burst.current = null
-      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || modalOpen()) return
+      const key = usLayoutChar(e) ?? e.key
+      if (e.ctrlKey || e.metaKey || e.altKey || key.length !== 1 || modalOpen()) return
       e.preventDefault()
       if (e.getModifierState('CapsLock')) caps.current = true
       const ta = inputRef.current
       if (!ta) return
       ta.focus()
       // Chèn qua chính ô nhập (sự kiện input) thay vì setScan, để giá trị DOM và state luôn khớp, không rơi mất ký tự khi máy quét gõ nhanh.
-      setNativeValue(ta, ta.value + e.key)
+      setNativeValue(ta, ta.value + key)
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)

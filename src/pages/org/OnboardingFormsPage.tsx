@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Alert, Avatar, Button, Card, Checkbox, DatePicker, Descriptions, Empty, Input, Popconfirm, Space, Table, Tag, Typography, Upload } from 'antd'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Alert, Avatar, Button, Card, Checkbox, DatePicker, Descriptions, Empty, Input, Popconfirm, Space, Spin, Table, Tag, Typography, Upload } from 'antd'
 import { CheckSquareOutlined, DownloadOutlined, FileExcelOutlined, FormOutlined, PrinterOutlined, SearchOutlined, TeamOutlined, UploadOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { OnbChecklistInline } from './OnboardingChecklist'
@@ -20,6 +20,8 @@ import { OnboardingPersonModal } from './OnboardingPersonModal'
 import { OnboardingTemplatesTab } from './OnboardingTemplatesTab'
 import { OnbStatusTags } from './OnboardingShared'
 import { onbErrorText } from './onboardingUtil'
+import { previewPdf, printPdf } from './onboardingPdf'
+import { OnboardingEditModal } from './OnboardingEditModal'
 
 const PAGE_SIZE = 50
 const dt = (s: string | null | undefined, f = 'DD/MM/YYYY HH:mm') => (s ? dayjs(s).format(f) : '—')
@@ -61,12 +63,31 @@ function PeopleTab({ isAdmin, forms, pdf, maxZip, maxPdf }: { isAdmin: boolean; 
   const [printIds, setPrintIds] = useState<string[] | null>(null)   // người đang được chọn trong hộp thoại In / tải
   const [plan, setPlan] = useState<{ rows: OnbPlanRow[]; req: OnbGenRequest } | null>(null)
   const [result, setResult] = useState<OnbGenerated | null>(null)
+  const [editReq, setEditReq] = useState<OnbGenRequest | null>(null)   // bước xem & chỉnh sửa trước khi in
   const [unsignedN, setUnsignedN] = useState(0)
-  const pdfFrame = useRef<HTMLIFrameElement>(null)
-  /** In thẳng trên web (hộp thoại in của trình duyệt); nếu bị chặn thì mở tab mới */
-  const printHere = () => {
-    try { pdfFrame.current?.contentWindow?.focus(); pdfFrame.current?.contentWindow?.print() }
-    catch { if (result?.fileUrl) window.open(result.fileUrl, '_blank', 'noopener') }
+  const pdfHost = useRef<HTMLDivElement>(null)
+  const [pdfState, setPdfState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [printing, setPrinting] = useState(false)
+  // Xem trước: vẽ từng trang PDF bằng pdf.js ngay trong hộp thoại
+  useEffect(() => {
+    const blob = result?.pdfBlob
+    if (!blob) return
+    let dead = false
+    setPdfState('loading')
+    const id = window.setTimeout(() => {
+      const host = pdfHost.current
+      if (!host) return
+      previewPdf(blob, host, () => dead).then(() => { if (!dead) setPdfState('ready') }).catch(() => { if (!dead) setPdfState('error') })
+    }, 50)
+    return () => { dead = true; window.clearTimeout(id) }
+  }, [result])
+  /** In: hộp thoại in của trình duyệt (có xem trước, chọn máy in); lỗi thì mở PDF ở tab mới */
+  const printHere = async () => {
+    if (!result?.pdfBlob) return
+    setPrinting(true)
+    try { await printPdf(result.pdfBlob) }
+    catch { if (result.fileUrl) window.open(result.fileUrl, '_blank', 'noopener') }
+    finally { setPrinting(false) }
   }
   const saveHere = () => {
     if (!result?.fileUrl) return
@@ -86,14 +107,18 @@ function PeopleTab({ isAdmin, forms, pdf, maxZip, maxPdf }: { isAdmin: boolean; 
     // In: sinh PDF và mở xem trước ngay, không qua hộp thoại tóm tắt. Tải file: vẫn hiện tóm tắt để HR xem ai chưa ký.
     onSuccess: (r) => {
       setPrintIds(null)
-      if (r.req.action === 'print' && r.rows.some((x) => x.templateId)) { setUnsignedN(r.rows.filter((x) => !x.withSignature).length); gen.mutate(r.req) }
+      if (r.req.action === 'print' && r.rows.some((x) => x.templateId)) {
+        setUnsignedN(r.rows.filter((x) => !x.withSignature).length)
+        // In PDF: qua bước xem & chỉnh sửa trước; không có PDF thì sinh luôn
+        if (r.req.format === 'pdf') setEditReq(r.req); else gen.mutate(r.req)
+      }
       else setPlan(r)
     },
     onError: async (e) => toast.error((await onbErrorText(t, e)).text),
   })
   const gen = useMutation({
     mutationFn: (req: OnbGenRequest) => onbForms.generate(req),
-    onSuccess: (r) => { if (plan) setUnsignedN(plan.rows.filter((x) => !x.withSignature).length); setPlan(null); setResult(r) },
+    onSuccess: (r) => { if (plan) setUnsignedN(plan.rows.filter((x) => !x.withSignature).length); setPlan(null); setEditReq(null); setResult(r) },
     onError: async (e) => toast.error((await onbErrorText(t, e)).text),
   })
   const deliver = useMutation({
@@ -176,6 +201,8 @@ function PeopleTab({ isAdmin, forms, pdf, maxZip, maxPdf }: { isAdmin: boolean; 
           onClose={() => setPrintIds(null)} onGo={(picked, action) => go(printIds, picked, action)} />
       )}
 
+      {editReq && <OnboardingEditModal req={editReq} busy={gen.isPending} onClose={() => setEditReq(null)} onConfirm={(r) => gen.mutate(r)} />}
+
       <AppModal open={!!plan} onClose={() => setPlan(null)} title={t('onb.plan.title')} icon={<PrinterOutlined />} size="lg" okText={t('onb.plan.go')} okLoading={gen.isPending}
         okDisabled={!plan || plan.rows.every((r) => !r.templateId) } onOk={() => plan && gen.mutate(plan.req)}>
         {plan && (
@@ -199,7 +226,7 @@ function PeopleTab({ isAdmin, forms, pdf, maxZip, maxPdf }: { isAdmin: boolean; 
         footer={result?.fileUrl ? (
           <Space>
             <Button icon={<DownloadOutlined />} onClick={saveHere}>{t('onb.result.saveFile')}</Button>
-            <Button type="primary" icon={<PrinterOutlined />} onClick={printHere}>{t('onb.result.printNow')}</Button>
+            <Button type="primary" icon={<PrinterOutlined />} loading={printing} disabled={pdfState === 'error'} onClick={printHere}>{t('onb.result.printNow')}</Button>
           </Space>
         ) : null}>
         {result && (
@@ -208,7 +235,13 @@ function PeopleTab({ isAdmin, forms, pdf, maxZip, maxPdf }: { isAdmin: boolean; 
             {result.fileUrl
               ? <Alert type={unsignedN ? 'warning' : 'success'} showIcon style={{ marginBottom: 10 }} message={t('onb.result.printReady')} description={unsignedN ? t('onb.plan.unsignedNote', { n: unsignedN }) : undefined} />
               : <Alert type="success" showIcon style={{ marginBottom: 10 }} message={t('onb.result.saved', { name: result.fileName })} description={t('onb.result.printHint')} />}
-            {result.fileUrl && <iframe ref={pdfFrame} title="pdf" src={result.fileUrl} style={{ width: '100%', height: '60vh', border: '1px solid #d9d9d9', borderRadius: 6, marginBottom: 10 }} />}
+            {result.fileUrl && (
+              <div style={{ position: 'relative', marginBottom: 10 }}>
+                <div ref={pdfHost} style={{ height: '60vh', overflow: 'auto', background: '#e5e5e5', border: '1px solid #d9d9d9', borderRadius: 6 }} />
+                {pdfState === 'loading' && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}><Spin /></div>}
+                {pdfState === 'error' && <Alert type="error" showIcon style={{ position: 'absolute', left: 12, right: 12, top: 12 }} message={t('onb.result.previewFail')} />}
+              </div>
+            )}
             <div style={{ marginBottom: 6 }}>{t('onb.result.codes', { n: result.codes.length })}</div>
             <Typography.Paragraph copyable={{ text: result.codes.join(', ') }} style={{ maxHeight: 220, overflow: 'auto', marginBottom: 0 }}>
               {result.codes.map((c) => <Tag key={c} style={{ marginBottom: 4 }}>{c}</Tag>)}

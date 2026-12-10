@@ -77,7 +77,7 @@ export function OnboardingSignRunner({ opened, row, onClose }: { opened: OnbOpen
     if (SESSION_LOST.has(code)) { toast.error(text); end('lost'); return }
     toast.error(text)
     // Mẫu vừa đổi hoặc chưa xem đủ: nạp lại danh sách mẫu của phiên và bắt tích đồng ý lại sau khi xem
-    if (code === 'templates_changed' || code === 'forms_not_viewed') { setAgreed(false); void qc.invalidateQueries({ queryKey: ['onb', 'session', opened.sessionId] }) }
+    if (code === 'templates_changed') { setAgreed(false); void qc.invalidateQueries({ queryKey: ['onb', 'session', opened.sessionId] }) }
   }, [t, toast, end, qc, opened.sessionId])
 
   const q = useQuery({ queryKey: ['onb', 'session', opened.sessionId], queryFn: () => onbSign.session(opened.sessionId, session), retry: false, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false })
@@ -86,7 +86,6 @@ export function OnboardingSignRunner({ opened, row, onClose }: { opened: OnbOpen
   const allForms = view?.forms ?? []
   const optionalForms = allForms.filter((f) => f.optional)
   const forms = allForms.filter((f) => !f.optional || !skip.includes(f.formCode))   // các form sẽ ký
-  const allViewed = forms.every(isViewed)   // phải mở xem đủ mọi form sẽ ký trước khi tích đồng ý / ký
   useEffect(() => { if (q.error) void fail(q.error) }, [q.error, fail])
   useEffect(() => { if (view?.selfConfirmed) setSelfTick(true) }, [view?.selfConfirmed])
 
@@ -137,7 +136,7 @@ export function OnboardingSignRunner({ opened, row, onClose }: { opened: OnbOpen
   const needBirth = !!person?.needBirthPlace && needs.has('NoiSinh')
   const jobVal = job === OTHER ? cleanText(jobOther) : job
   const degreeVal = degree === OTHER ? cleanText(degreeOther) : degree
-  const required = opened.purpose === 'sign'
+  const required = false   // mọi ô nhập tay không bắt buộc: bỏ trống vẫn ký được
   const inRange = (s: string) => s.length >= 2 && s.length <= 100
   const errs = {
     mst: needMst && cleanText(mst) !== '' && !MST_RE.test(cleanText(mst)),
@@ -194,8 +193,7 @@ export function OnboardingSignRunner({ opened, row, onClose }: { opened: OnbOpen
           ))}
         </Space>
       )}
-      {!allViewed && forms.length > 0 && <Alert type="info" showIcon style={{ marginTop: 14 }} message={t('onb.viewAllFirst')} />}
-      <Checkbox checked={agreed && allViewed} onChange={(e) => { touch(); setAgreed(e.target.checked) }} style={{ ...big, marginTop: 18, alignItems: 'flex-start' }} disabled={forms.length === 0 || !allViewed}>
+      <Checkbox checked={agreed} onChange={(e) => { touch(); setAgreed(e.target.checked) }} style={{ ...big, marginTop: 18, alignItems: 'flex-start' }} disabled={forms.length === 0}>
         {opened.purpose === 'sign' ? t('onb.agreeAll') : t('onb.agreeNew')}
       </Checkbox>
     </div>
@@ -286,8 +284,8 @@ export function OnboardingSignRunner({ opened, row, onClose }: { opened: OnbOpen
         {formsBlock}
         <Space size="middle" style={{ marginTop: 22 }}>
           {opened.purpose === 'consent'
-            ? <Button type="primary" size="large" style={{ minWidth: 200, height: 52, fontSize: 18 }} disabled={!agreed || !allViewed || (forms.length === 0)} loading={doConsent.isPending} onClick={() => doConsent.mutate()}>{t('onb.agreeBtn')}</Button>
-            : <Button type="primary" size="large" style={{ minWidth: 200, height: 52, fontSize: 18 }} disabled={!agreed || !allViewed || (forms.length === 0)} onClick={next}>{t('onb.next')}</Button>}
+            ? <Button type="primary" size="large" style={{ minWidth: 200, height: 52, fontSize: 18 }} disabled={!agreed || (forms.length === 0)} loading={doConsent.isPending} onClick={() => doConsent.mutate()}>{t('onb.agreeBtn')}</Button>
+            : <Button type="primary" size="large" style={{ minWidth: 200, height: 52, fontSize: 18 }} disabled={!agreed || (forms.length === 0)} onClick={next}>{t('onb.next')}</Button>}
         </Space>
       </div>
     )

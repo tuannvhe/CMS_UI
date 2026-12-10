@@ -70,14 +70,14 @@ export interface OnbDetail {
   consents: OnbConsent[]; signatures: OnbSignatureMeta[]; printLog: OnbPrintLog[]; checklist: OnbChecklistView[]; empType: OnbEmpType; state: OnbPersonState | null
 }
 export interface OnbChecklistSet { sheet: string; itemKey: string; itemLabel: string; delivered: boolean; note: string | null }
-export interface OnbGenItem { employeeId: string; forms?: string[]; templates?: Record<string, number> }
-export interface OnbGenRequest { items: OnbGenItem[]; format?: 'docx' | 'pdf'; action?: 'download' | 'print'; useLatest?: boolean }
+export interface OnbGenItem { employeeId: string; forms?: string[]; templates?: Record<string, number>; overrides?: Record<string, string> }
+export interface OnbGenRequest { items: OnbGenItem[]; format?: 'docx' | 'pdf'; action?: 'download' | 'print' | 'preview'; useLatest?: boolean }
 export interface OnbPlanRow { employeeId: string; fullName: string; formCode: string; templateId: number | null; version: number | null; withSignature: boolean; noSignReason: string | null }
 export interface OnbVerifyResult { log: OnbPrintLog; match: boolean | null }
 export interface OnbWitnessRow { day: string; witnessUserId: string; signatures: number; reconfirms: number }
 export interface OnbPlaceholders { tags: string[]; signatureTag: string; forms: { code: string; name: string; kind: string }[] }
 export interface OnbTemplateUploaded { id: number; version: number; report: { ok: boolean; errors: string[]; warnings: string[]; tags: string[] } }
-export interface OnbGenerated { codes: string[]; warning: string | null; fileName: string; /** Chỉ có với PDF: để mở lại trong tab mới và in */ fileUrl: string | null }
+export interface OnbGenerated { codes: string[]; warning: string | null; fileName: string; /** Chỉ có với PDF: để mở lại trong tab mới và in */ fileUrl: string | null; /** PDF để xem trước và in ngay trên web */ pdfBlob?: Blob | null }
 
 // ---- Lỗi ----
 
@@ -144,6 +144,8 @@ export const onbForms = {
   setEmpType: (id: string, type: OnbEmpType) => api.put<{ ok: boolean }>(`${forms}/people/${encodeURIComponent(id)}/emp-type`, { type }).then((r) => r.data),
   setChecklist: (id: string, items: OnbChecklistSet[]) => api.put<{ ok: boolean }>(`${forms}/people/${encodeURIComponent(id)}/checklist`, { items }).then((r) => r.data),
   request: (id: string, kind: 'request-reconfirm' | 'request-reconsent' | 'reopen') => api.post<{ ok: boolean }>(`${forms}/people/${encodeURIComponent(id)}/${kind}`, {}).then((r) => r.data),
+  /** Giá trị điền form của từng người để HR sửa tay trước khi in */
+  values: (ids: string[]) => api.post<{ rows: { employeeId: string; fullName: string; values: Record<string, string> }[] }>(`${forms}/generate/values`, { ids }).then((r) => r.data.rows),
   plan: (body: OnbGenRequest) => api.post<{ plan: OnbPlanRow[] }>(`${forms}/generate/plan`, body).then((r) => r.data.plan),
   /** Sinh và tải file (docx / xlsx / zip / pdf); trả mã bản in + cảnh báo từ header */
   generate: async (body: OnbGenRequest): Promise<OnbGenerated> => {
@@ -154,7 +156,7 @@ export const onbForms = {
     const fileUrl = isPdf ? URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' })) : null
     const codes = String(res.headers['x-onb-print-codes'] ?? '').split(',').map((s) => s.trim()).filter(Boolean)
     const warning = res.headers['x-onb-warning'] ? String(res.headers['x-onb-warning']) : null
-    return { codes, warning, fileName, fileUrl }
+    return { codes, warning, fileName, fileUrl, pdfBlob: isPdf ? new Blob([res.data], { type: 'application/pdf' }) : null }
   },
   verify: (code: string, file: File | null) => {
     const fd = new FormData()

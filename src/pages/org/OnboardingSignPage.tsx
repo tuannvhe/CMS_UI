@@ -105,6 +105,7 @@ export default function OnboardingSignPage() {
             {person.isLoading && <Skeleton active paragraph={{ rows: 2 }} />}
             {person.isError && <Alert type="error" showIcon message={t('onb.loadFail')} />}
             {pick.wrongInfoNote && <Alert type="warning" showIcon style={{ marginBottom: 10 }} message={t('onb.wrongNoteLabel', { note: pick.wrongInfoNote })} />}
+            {missing.length > 0 && <Alert type="info" showIcon style={{ marginBottom: 10 }} message={t('onb.missingSoft', { fields: missing.map((x) => t(`onb.field.${x}`, { defaultValue: x })).join(', ') })} />}
             {v && blocked && (
               <Alert type="warning" showIcon style={{ marginBottom: 10 }}
                 message={blocked === 'missing_data' ? t('onb.missingFix', { fields: missing.map((x) => t(`onb.field.${x}`, { defaultValue: x })).join(', ') }) : onbMessage(t, blocked)} />
