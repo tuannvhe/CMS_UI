@@ -11,8 +11,8 @@ import { PageBanner } from '../../components/PageBanner'
 import { useToast } from '../../hooks/useToast'
 
 /**
- * Trang điểm danh buổi đào tạo. Người tham gia quét QR trên màn chiếu (VÀO đầu buổi, KIỂM TRA giữa buổi khi HR mở vòng, RA cuối buổi) bằng camera điện thoại:
- * link /training/scan?s=<buổi>&k=in|out|c<vòng>&t=<mã xoay vòng> mở trang này (chưa đăng nhập thì đăng nhập rồi quay lại), và trang tự gửi điểm danh.
+ * Trang điểm danh buổi đào tạo. Người tham gia quét QR trên màn chiếu (VÀO đầu buổi, RA cuối buổi) bằng camera điện thoại:
+ * link /training/scan?s=<buổi>&k=in|out&t=<mã xoay vòng> mở trang này (chưa đăng nhập thì đăng nhập rồi quay lại), và trang tự gửi điểm danh.
  * Mã QR chỉ sống vài phút nên chụp màn hình gửi cho người vắng mặt không dùng được. Khi HR gửi phiếu đánh giá, phiếu hiện ở cuối trang (cũng mở từ thông báo).
  */
 export default function TrainingScanPage() {
@@ -57,7 +57,7 @@ export default function TrainingScanPage() {
     catch (e) { const d = axios.isAxiosError(e) ? e.response?.data : undefined; toast.error(t(`tr.err.${d?.detail ?? d?.title}`, { defaultValue: t('tr.err.generic') })) }
     finally { setSaving(false) }
   }
-  const resTitle = !res ? '' : res.kind === 'check' ? t('tr.scan.checkOk') : res.kind === 'in' ? (res.already ? t('tr.scan.inAlready') : t('tr.scan.inOk')) : (res.already ? t('tr.scan.outAlready') : t('tr.scan.outOk'))
+  const resTitle = !res ? '' : res.kind === 'in' ? (res.already ? t('tr.scan.inAlready') : t('tr.scan.inOk')) : (res.already ? t('tr.scan.outAlready') : t('tr.scan.outOk'))
 
   return (
     <div className="page" style={{ maxWidth: 560 }}>
@@ -65,7 +65,7 @@ export default function TrainingScanPage() {
       {busy && <div style={{ textAlign: 'center', padding: 32 }}><Spin size="large" /></div>}
       {res && (
         <Result style={{ padding: '24px 0' }} status="success" title={resTitle}
-          subTitle={<>{res.title}<br />{dayjs(res.at).format('HH:mm DD/MM/YYYY')}{res.kind === 'in' && res.late ? ` · ${t('tr.scan.late')}` : ''}{res.kind !== 'out' && !res.already ? <><br />{t('tr.scan.mustOut')}</> : null}</>} />
+          subTitle={<>{res.title}<br />{dayjs(res.at).format('HH:mm DD/MM/YYYY')}{res.kind !== 'out' && !res.already ? <><br />{t('tr.scan.mustOut')}</> : null}</>} />
       )}
       {err && <Alert type="error" showIcon style={{ margin: '16px 0' }} message={t(`tr.err.${err}`, { defaultValue: t('tr.err.generic') })} />}
       {!kind && !busy && !res && !m && <Alert type="info" showIcon style={{ margin: '16px 0' }} message={t('tr.scan.howTo')} />}
@@ -73,7 +73,8 @@ export default function TrainingScanPage() {
         <Card size="small" title={m.session.title} style={{ marginTop: 16 }}>
           <div>{t('tr.time')}: {fmt(m.session.startAt)} – {dayjs(m.session.endAt).format('HH:mm')}</div>
           {m.session.location && <div>{t('tr.location')}: {m.session.location}</div>}
-          <div style={{ marginTop: 8 }}>{t('tr.in')}: <b>{fmt(m.checkInAt)}</b>{m.checkInAt && m.late ? ` (${t('tr.scan.late')})` : ''}</div>
+          {m.session.meetUrl && <div style={{ marginTop: 8 }}><Button type="primary" ghost href={m.session.meetUrl} target="_blank" rel="noopener noreferrer">{t('tr.scan.meet')}</Button></div>}
+          <div style={{ marginTop: 8 }}>{t('tr.in')}: <b>{fmt(m.checkInAt)}</b></div>
           <div>{t('tr.out')}: <b>{fmt(m.checkOutAt)}</b></div>
           {m.checkInAt && !m.checkOutAt && <Alert style={{ marginTop: 8 }} type="warning" showIcon message={t('tr.scan.mustOut')} />}
           {m.checkInAt && m.checkOutAt && <Alert style={{ marginTop: 8 }} type="success" showIcon message={t('tr.scan.counted')} />}
@@ -87,7 +88,7 @@ export default function TrainingScanPage() {
               <div style={{ marginBottom: 6 }}>{i + 1}. {q.text}{q.required && <span style={{ color: '#dc2626' }}> *</span>}</div>
               {q.type === 'rating' && (
                 <Radio.Group value={answers[q.id] ? Number(answers[q.id]) : undefined} onChange={(e) => set(q.id, String(e.target.value))}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{[5, 4, 3, 2, 1].map((v) => <Radio key={v} value={v}>{t(`tr.rate.lv.${v}`)}</Radio>)}</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{[5, 4, 3, 2, 1].map((v) => <Radio key={v} value={v}><b>{v}</b> {'★'.repeat(v)} · {t(`tr.rate.lv.${v}`)}</Radio>)}</div>
                 </Radio.Group>
               )}
               {q.type === 'choice' && (
