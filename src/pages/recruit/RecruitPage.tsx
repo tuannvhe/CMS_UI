@@ -18,7 +18,7 @@ import { bumpPhoto, CandidatePhoto, CvPane, evalUntil, EditEvaluationButton, Ext
 import { RecruitBulkModal } from './RecruitBulkModal'
 import { PhotoPasteButton } from './RecruitPhotoPaste'
 import { CcGroupsModal, PickGroups } from './RecruitCcGroups'
-import { BatchScheduleModal, BatchSendModal, canBatchSchedule, canBatchSend } from './RecruitBatchModals'
+import { BatchAddPeopleModal, BatchScheduleModal, BatchSendModal, canBatchAddPeople, canBatchSchedule, canBatchSend } from './RecruitBatchModals'
 import { BlacklistButton, BlacklistPanel, DuplicateCheck } from './RecruitBlacklist'
 import { OnboardingBlock, OnboardingPanel } from './RecruitOnboarding'
 import { CorrectFinalButton, ResultMailButton } from './RecruitResultMail'
@@ -54,7 +54,7 @@ export default function RecruitPage() {
   const [bulk, setBulk] = useState(false)
   const [picked, setPicked] = useState<number[]>([])   // hồ sơ đã tích chọn để thao tác hàng loạt
   const [node, setNode] = useState<number>(ALL_NODE)   // nút đang chọn trên cây đợt tuyển dụng
-  const [batch, setBatch] = useState<'send' | 'schedule' | null>(null)
+  const [batch, setBatch] = useState<'send' | 'schedule' | 'people' | null>(null)
   const [importFile, setImportFile] = useState<File | null>(null)
   const [importRes, setImportRes] = useState<ImportResult | null>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -343,6 +343,7 @@ export default function RecruitPage() {
                     <b>{t('rec.batch.picked', { n: pickedApps.length })}</b>
                     <Button type="primary" icon={<SendOutlined />} disabled={!pickedApps.some(canBatchSend)} onClick={() => setBatch('send')}>{t('rec.batch.send', { n: pickedApps.filter(canBatchSend).length })}</Button>
                     <Button type="primary" icon={<CalendarOutlined />} disabled={!pickedApps.some(canBatchSchedule)} onClick={() => setBatch('schedule')}>{t('rec.batch.schedule', { n: pickedApps.filter(canBatchSchedule).length })}</Button>
+                    <Button icon={<UserAddOutlined />} disabled={!pickedApps.some(canBatchAddPeople)} onClick={() => setBatch('people')}>{t('rec.batch.addPeople', { n: pickedApps.filter(canBatchAddPeople).length })}</Button>
                     <MailBulkButton apps={pickedApps} onDone={refresh} />
                     <Popconfirm title={t('rec.del.title')} description={t('rec.del.warn')} okText={t('rec.del.ok')} okButtonProps={{ danger: true }} disabled={!pickedApps.some((r) => r.status === 'new')} onConfirm={() => delMany.mutate(pickedApps.filter((r) => r.status === 'new').map((r) => r.id))}>
                       <Button danger icon={<DeleteOutlined />} loading={delMany.isPending} disabled={!pickedApps.some((r) => r.status === 'new')}>{t('rec.del.picked', { n: pickedApps.filter((r) => r.status === 'new').length })}</Button>
@@ -366,6 +367,7 @@ export default function RecruitPage() {
       )}
 
       <BatchSendModal open={batch === 'send'} onClose={() => setBatch(null)} apps={pickedApps} onDone={() => { setPicked([]); refresh() }} />
+      <BatchAddPeopleModal open={batch === 'people'} onClose={() => setBatch(null)} apps={pickedApps} onDone={() => { setPicked([]); refresh() }} />
       <BatchScheduleModal open={batch === 'schedule'} onClose={() => setBatch(null)} apps={pickedApps} onDone={() => { setPicked([]); refresh() }} />
 
       <RecruitBulkModal open={bulk} onClose={() => setBulk(false)} departments={lookups.data?.departments ?? []} factories={RECRUIT_FACTORIES} onChanged={refresh} batches={batchesOn ? batchList : undefined} defaultBatch={node > 0 ? node : undefined} idNo={!!identity?.idNo} />
@@ -437,7 +439,7 @@ export default function RecruitPage() {
                   <Button type="text" icon={<UploadOutlined />} loading={replace.isPending}>{app.hasFile ? t('rec.replaceCv') : t('rec.addCv')}</Button>
                 </Upload>
               )}
-              {(isRecruitLead(user) || editor) && <CorrectFinalButton app={app} viaEdit={!isRecruitLead(user)} mailed={d.events.some((e) => e.kind === 'result_mailed' || (e.kind === 'mail_sent' && /^(result_fail|round2_pass|job_offer) /.test(e.note ?? '')))} />}
+              {(isRecruitLead(user) || editor) && <CorrectFinalButton app={app} viaEdit={!isRecruitLead(user)} mailed={d.events.some((e) => e.kind === 'result_mailed' || (e.kind === 'mail_sent' && /^(result_fail|round1_pass|round2_pass|job_offer) /.test(e.note ?? '')))} />}
               {identity?.enabled && <BlacklistButton app={app} />}
               {app.status === 'new' && d.file && <Popconfirm title={t('rec.del.cvAsk')} onConfirm={() => delCv.mutate({ id: app.id, fileId: d.file!.id })}><Button type="text" danger loading={delCv.isPending}>{t('rec.del.cv')}</Button></Popconfirm>}
               {app.status === 'new' && <Popconfirm title={t('rec.del.title')} description={t('rec.del.warn')} okText={t('rec.del.ok')} okButtonProps={{ danger: true }} onConfirm={() => delApp.mutate(app.id)}><Button danger icon={<DeleteOutlined />} loading={delApp.isPending}>{t('rec.del.one')}</Button></Popconfirm>}

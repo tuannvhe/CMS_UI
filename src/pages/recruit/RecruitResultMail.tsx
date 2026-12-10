@@ -9,7 +9,7 @@ import { AppModal } from '../../components/AppModal'
 import { useToast } from '../../hooks/useToast'
 import { MailComposeModal } from './RecruitMailCompose'
 
-/** Nút gửi mail báo kết quả: tự dùng mẫu của HR (Đạt → "Đạt vòng 2 - xin phiếu lương", Trượt / trượt vòng CV → "Thông báo không đạt"); HR xem trước, sửa ô rồi gửi. */
+/** Nút gửi mail báo kết quả: tự dùng mẫu của HR (Đạt → hồ sơ 2 vòng "Đạt vòng 2 - xin phiếu lương", 1 vòng "Đạt phỏng vấn 1 vòng - xin phiếu lương"; Trượt / trượt vòng CV → "Thông báo không đạt"); HR xem trước, sửa ô rồi gửi. */
 export function ResultMailButton({ app }: { app: RecruitApplication }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -17,7 +17,7 @@ export function ResultMailButton({ app }: { app: RecruitApplication }) {
   return (
     <>
       <Button icon={<MailOutlined />} disabled={!app.email} title={app.email ? undefined : t('rec.rm.noEmail')} onClick={() => setOpen(true)}>{t('rec.rm.btn')}</Button>
-      {open && <MailComposeModal app={app} initialKey={app.status === 'pass' ? 'round2_pass' : 'result_fail'} onClose={() => setOpen(false)} />}
+      {open && <MailComposeModal app={app} initialKey={app.status === 'pass' ? ((app.rounds ?? 1) >= 2 ? 'round2_pass' : 'round1_pass') : 'result_fail'} onClose={() => setOpen(false)} />}
     </>
   )
 }

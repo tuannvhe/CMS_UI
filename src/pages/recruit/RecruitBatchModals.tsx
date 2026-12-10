@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, DatePicker, Form, Input, Select, Space, Tag } from 'antd'
-import { CalendarOutlined, SendOutlined } from '@ant-design/icons'
+import { CalendarOutlined, SendOutlined, UserAddOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -16,6 +16,9 @@ import { trData } from '../../utils/dataText'
 export const canBatchSend = (a: RecruitApplication) => a.level === 'staff' && ['new', 'screening'].includes(a.status) && a.hasFile
 /** Hồ sơ chưa có lịch hoặc đã qua bộ phận thì đặt lịch phỏng vấn được (Staff không cần gửi CV trước). Hồ sơ đang có lịch chờ (scheduled) thì không: máy chủ từ chối already_scheduled để không tạo vòng trùng, đổi lịch thì huỷ lượt cũ trước. */
 export const canBatchSchedule = (a: RecruitApplication) => ['new', 'to_schedule', 'evaluated', 'absent', 'postponed', 'consider'].includes(a.status)
+
+/** Hồ sơ đang có lịch phỏng vấn chờ (scheduled) thì thêm người phỏng vấn được. */
+export const canBatchAddPeople = (a: RecruitApplication) => a.status === 'scheduled'
 
 interface Props { open: boolean; onClose: () => void; apps: RecruitApplication[]; onDone: () => void }
 
@@ -181,6 +184,58 @@ export function BatchScheduleModal({ open, onClose, apps, onDone }: Props) {
         </Form.Item>
       </Form>
       <CcGroupsModal open={managingCc} onClose={() => setManagingCc(false)} groups={lookups.data?.ccGroups ?? []} seed={cc} departments={lookups.data?.departments ?? []} />
+    </AppModal>
+  )
+}
+
+/** Thêm cùng nhóm người phỏng vấn cho nhiều hồ sơ đang có lịch: mỗi hồ sơ thêm vào lượt đang chờ, người đã có trong hội đồng thì bỏ qua. Người mới nhận chuông + mail (gộp các ứng viên cùng giờ). */
+export function BatchAddPeopleModal({ open, onClose, apps, onDone }: Props) {
+  const { t } = useTranslation()
+  const msg = useToast()
+  const [people, setPeople] = useState<string[]>([])
+  const [q, setQ] = useState('')
+  const dQ = useDebouncedValue(q)   // chỉ gọi API khi ngừng gõ
+  const [busy, setBusy] = useState(false)
+  const users = useQuery({ queryKey: ['recruit', 'users', dQ], queryFn: () => recruit.users(dQ), enabled: open && dQ.trim().length >= 2 })
+  const ok = apps.filter(canBatchAddPeople)
+  const skipped = apps.length - ok.length
+
+  const run = async () => {
+    setBusy(true)
+    let done = 0
+    const failed: string[] = []
+    for (let i = 0; i < ok.length; i += 20) {
+      const chunk = ok.slice(i, i + 20)
+      try {
+        const r = await recruit.addInterviewersMany(chunk.map((a) => a.id), people)
+        done += r.added
+        for (const f of r.failed) failed.push(`${f.name}: ${t(`rec.err.${f.reason}`, { defaultValue: t(`rec.batch.addErr.${f.reason}`, { defaultValue: f.reason }) })}`)
+      } catch (e) {
+        const why = t(`rec.err.${errKey(e)}`, { defaultValue: t('usr.err.generic') })
+        for (const a of chunk) failed.push(`${a.fullName}: ${why}`)
+      }
+    }
+    setBusy(false)
+    if (done > 0) msg.success(t('rec.batch.peopleAddedOk', { n: done }))
+    if (failed.length > 0) msg.error({ title: t('rec.batch.someFailed', { n: failed.length }), description: failed.slice(0, 4).join(' · ') })
+    if (done > 0) { setPeople([]); setQ(''); onDone() }
+    if (failed.length === 0) onClose()
+  }
+
+  return (
+    <AppModal open={open} onClose={onClose} size="sm" icon={<UserAddOutlined />} title={t('rec.batch.addPeopleTitle', { n: ok.length })} subtitle={t('rec.batch.addPeopleHint')}
+      okText={t('rec.addPeople')} okDisabled={people.length === 0 || ok.length === 0} okLoading={busy} onOk={run}>
+      <Form layout="vertical">
+        <Form.Item label={t('rec.batch.candidates')}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{ok.map((a) => <Tag key={a.id}>{a.fullName}</Tag>)}</div>
+          {skipped > 0 && <div className="cell-muted" style={{ marginTop: 6 }}>{t('rec.batch.skippedAddPeople', { n: skipped })}</div>}
+        </Form.Item>
+        <Form.Item label={t('rec.interviewers')} required>
+          <Select mode="multiple" showSearch filterOption={false} value={people} onChange={setPeople} onSearch={setQ} maxCount={6} placeholder={t('rec.reviewerPh')}
+            notFoundContent={q.trim().length < 2 ? t('rec.typeMore') : null}
+            options={(users.data ?? []).map((u) => ({ value: u.userId, label: `${u.fullName} (${u.userId})` }))} />
+        </Form.Item>
+      </Form>
     </AppModal>
   )
 }

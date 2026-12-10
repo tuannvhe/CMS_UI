@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, DatePicker, Dropdown, Form, Input, InputNumber, Popover, Space, TreeSelect } from 'antd'
+import { Button, DatePicker, Dropdown, Form, Input, InputNumber, Popover, Space, Tooltip, TreeSelect } from 'antd'
 import { MenuFoldOutlined, MenuUnfoldOutlined, ColumnHeightOutlined, VerticalAlignMiddleOutlined, FolderOpenOutlined, FolderOutlined, InboxOutlined, MoreOutlined, PlusOutlined, RightOutlined, CalendarOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -33,6 +33,18 @@ export const monthNode = (y: number, m: number) => -(y * 100 + m)
 const isGroupNode = (node: number) => node <= -10000
 
 /** Tên đợt hiển thị trên cây: "Tên đợt · Vị trí". */
+/** Nội dung khi trỏ chuột vào đợt / thư mục: tên đầy đủ, vị trí · bộ phận, và nếu đã đóng thì "Đã đóng" + lý do đóng (nếu có). */
+export const batchTip = (b: RecruitBatch, t: (k: string) => string) => {
+  const sub = [b.position, b.department].filter(Boolean).join(' · ')
+  return (
+    <div style={{ maxWidth: 360, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+      <div style={{ fontWeight: 600 }}>{b.name}</div>
+      {sub && <div style={{ opacity: 0.85 }}>{sub}</div>}
+      {b.status === 'closed' && <div style={{ marginTop: 4 }}>{t('rec.bt.closedTag')}{b.closeNote ? <>{' · '}{t('rec.bt.closeReason')}: {b.closeNote}</> : null}</div>}
+    </div>
+  )
+}
+
 export const batchLabel = (b: RecruitBatch) => (b.parentId == null && b.position && !b.name.toLowerCase().includes(b.position.toLowerCase()) ? `${b.name} · ${b.position}` : b.name)
 
 /** Id các đợt (và thư mục con) thuộc một nút: nút thật, hoặc nút năm / tháng. */
@@ -192,7 +204,9 @@ export function BatchTree({ batches, total, unassigned, selected, onSelect, read
             <RightOutlined style={{ transition: 'transform .15s', transform: expanded ? 'rotate(90deg)' : 'none', fontSize: 11 }} />
           </span>
           <span className="otp-ico" style={{ color: ks.fg, background: ks.bg }}>{b.parentId == null ? <CalendarOutlined /> : expanded ? <FolderOpenOutlined /> : <FolderOutlined />}</span>
-          <span className="otp-name" title={[b.name, b.position, b.department].filter(Boolean).join(' · ')}>{batchLabel(b)}{b.headcount ? <span className="rbt-hc"> · {t('rec.bt.need', { n: b.headcount })}</span> : null}</span>
+          <Tooltip placement="right" mouseEnterDelay={0.3} title={batchTip(b, t)}>
+            <span className="otp-name">{batchLabel(b)}{b.headcount ? <span className="rbt-hc"> · {t('rec.bt.need', { n: b.headcount })}</span> : null}</span>
+          </Tooltip>
           {sum.get(b.id) ? <span className="otp-n">{sum.get(b.id)}</span> : null}
           {!readOnly && <Dropdown trigger={['click']} menu={{ items: [
             ...(b.status === 'open' ? [{ key: 'add', icon: <PlusOutlined />, label: t('rec.bt.addFolder'), onClick: () => setEditing({ parentId: b.id }) }] : []),
@@ -271,7 +285,7 @@ export function BatchTree({ batches, total, unassigned, selected, onSelect, read
   )
 }
 
-interface EditValues { name: string; department?: string; position?: string; headcount?: number | null; range?: [Dayjs | null, Dayjs | null] | null; parentId?: number | null }
+interface EditValues { name: string; department?: string; position?: string; headcount?: number | null; range?: [Dayjs | null, Dayjs | null] | null; parentId?: number | null; closeNote?: string }
 
 /** Thêm / sửa một đợt hoặc thư mục con; với nút đã có thì đổi được nút cha và đóng / mở lại. */
 function BatchEditModal({ batches, batch, parentId, onClose, onSaved }: { batches: RecruitBatch[]; batch?: RecruitBatch; parentId: number | null; onClose: () => void; onSaved: (id?: number) => void }) {
@@ -284,6 +298,7 @@ function BatchEditModal({ batches, batch, parentId, onClose, onSaved }: { batche
   const toInput = (v: EditValues, closed?: boolean): BatchInput => ({
     parentId: v.parentId ?? (batch ? batch.parentId : parentId), name: v.name, department: v.department || null, position: v.position || null, headcount: v.headcount ?? null,
     fromDate: v.range?.[0]?.format('YYYY-MM-DD') ?? null, toDate: v.range?.[1]?.format('YYYY-MM-DD') ?? null, closed,
+    closeNote: closed ? (v.closeNote?.trim() || null) : null,
   })
   const save = useMutation({
     mutationFn: async (x: { v: EditValues; closed?: boolean }) => batch ? (await recruit.updateBatch(batch.id, toInput(x.v, x.closed ?? batch.status === 'closed')), undefined) : await recruit.createBatch(toInput(x.v)),
@@ -304,7 +319,7 @@ function BatchEditModal({ batches, batch, parentId, onClose, onSaved }: { batche
       okLoading={save.isPending} onOk={() => form.validateFields().then((v) => save.mutate({ v }))}
       extra={batch ? <Button danger={batch.status === 'open'} onClick={() => form.validateFields().then((v) => save.mutate({ v, closed: batch.status === 'open' }))}>{t(batch.status === 'open' ? 'rec.bt.close' : 'rec.bt.reopen')}</Button> : undefined}>
       <Form form={form} layout="vertical" initialValues={batch ? {
-        name: batch.name, department: batch.department ?? undefined, position: batch.position ?? undefined, headcount: batch.headcount, parentId: batch.parentId,
+        name: batch.name, department: batch.department ?? undefined, position: batch.position ?? undefined, headcount: batch.headcount, parentId: batch.parentId, closeNote: batch.closeNote ?? undefined,
         range: batch.fromDate || batch.toDate ? [batch.fromDate ? dayjs(batch.fromDate) : null, batch.toDate ? dayjs(batch.toDate) : null] : null,
       } : undefined}>
         <Form.Item name="name" label={t(isRoot ? 'rec.bt.batchName' : 'rec.bt.folderName')} rules={[{ required: true, whitespace: true, max: 150 }]}><Input autoFocus placeholder={t(isRoot ? 'rec.bt.batchPh' : 'rec.bt.folderPh')} /></Form.Item>
@@ -316,6 +331,11 @@ function BatchEditModal({ batches, batch, parentId, onClose, onSaved }: { batche
         {isRoot && <Form.Item name="range" label={t('rec.bt.range')}><DatePicker.RangePicker allowEmpty={[true, true]} format="DD/MM/YYYY" /></Form.Item>}
         {batch && batch.parentId != null && (
           <Form.Item name="parentId" label={t('rec.bt.parent')}><TreeSelect treeData={parentTree} treeDefaultExpandAll showSearch treeNodeFilterProp="title" /></Form.Item>
+        )}
+        {batch && (
+          <Form.Item name="closeNote" label={t('rec.bt.closeNote')} rules={[{ max: 500 }]}>
+            <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} maxLength={500} showCount placeholder={t('rec.bt.closeNotePh')} />
+          </Form.Item>
         )}
       </Form>
     </AppModal>

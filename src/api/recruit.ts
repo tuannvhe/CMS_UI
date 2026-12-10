@@ -94,8 +94,10 @@ export type ScreenDecision = 'invite' | 'reject' | 'consider'
 export interface RecruitBatch {
   id: number; parentId: number | null; name: string; department: string | null; position: string | null; headcount: number | null
   fromDate: string | null; toDate: string | null; status: 'open' | 'closed'; createdBy: string; createdAt: string; applications: number
+  /** Lý do đóng (không bắt buộc), chỉ có khi đã đóng. */
+  closeNote?: string | null
 }
-export interface BatchInput { parentId: number | null; name: string; department?: string | null; position?: string | null; headcount?: number | null; fromDate?: string | null; toDate?: string | null; closed?: boolean }
+export interface BatchInput { parentId: number | null; name: string; department?: string | null; position?: string | null; headcount?: number | null; fromDate?: string | null; toDate?: string | null; closed?: boolean; closeNote?: string | null }
 export type Gender = 'male' | 'female' | 'other'
 /** Thông tin thêm do HR nhập ở vòng gọi sơ loại (không gồm lương). */
 export interface ApplicantProfile { gender: Gender | null; address: string | null; major: string | null; languages: string | null; availableFrom: string | null; birthDate?: string | null }
@@ -297,6 +299,9 @@ export const recruit = {
   scheduleMany: (ids: number[], b: { startAt: string; location?: string; note?: string; interviewers: string[]; cc?: string[] }) =>
     api.post<{ scheduled: number; failed: { id: number; name: string; reason: string }[] }>(`/admin/recruit/schedule-many`, { ids, ...b }).then((r) => r.data),
   invite: (interviewId: number, message?: string, cc?: string[]) => api.post(`/admin/recruit/interviews/${interviewId}/invite`, { message, cc }).then(() => undefined),
+  /** Thêm cùng nhóm người phỏng vấn cho nhiều hồ sơ đã chọn (tối đa 20/lần): mỗi hồ sơ thêm vào lượt đang chờ; người mới nhận chuông + mail. */
+  addInterviewersMany: (ids: number[], interviewers: string[]) =>
+    api.post<{ added: number; failed: { id: number; name: string; reason: string }[] }>(`/admin/recruit/add-interviewers-many`, { ids, interviewers }).then((r) => r.data),
   addInterviewers: (interviewId: number, interviewers: string[]) => api.post(`/admin/recruit/interviews/${interviewId}/interviewers`, { interviewers }).then(() => undefined),
   closeInterview: (interviewId: number, kind: 'cancel' | 'no_show' | 'close', note?: string) => api.post(`/admin/recruit/interviews/${interviewId}/close`, { kind, note }).then(() => undefined),
   setRounds: (id: number, rounds: number) => api.put(`/admin/recruit/${id}/rounds`, { rounds }).then(() => undefined),
