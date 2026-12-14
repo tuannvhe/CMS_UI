@@ -156,6 +156,7 @@ export default function EmployeeImportPage() {
             <Typography.Title level={4} style={{ margin: '12px 0 4px' }}>{t('emi.doneTitle')}</Typography.Title>
             <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>{t('emi.doneText', { inserted: done.inserted, updated: done.updated })}</Typography.Paragraph>
             {done.accountsCreated > 0 && <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>{t('emi.accountsDone', { n: done.accountsCreated })}</Typography.Paragraph>}
+            {(done.leaversHoldingAssets ?? 0) > 0 && <Typography.Paragraph type="warning" style={{ marginBottom: 4 }}>{t(done.itNotified ? 'emi.itSent' : 'emi.itNotSent', { n: done.leaversHoldingAssets })}</Typography.Paragraph>}
             {done.closed > 0 && <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>{t('emi.closedDone', { n: done.closed })}</Typography.Paragraph>}
             <Button type="primary" style={{ marginTop: 8 }} onClick={() => setDone(null)}>{t('cls.importMore')}</Button>
           </div>

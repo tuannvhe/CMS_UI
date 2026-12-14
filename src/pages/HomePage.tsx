@@ -6,6 +6,7 @@ import { OccasionBanner } from '../components/OccasionBanner'
 import { YearReviewBanner } from './yearReview/YearReviewBanner'
 import { MonthReviewBanner } from './yearReview/MonthReviewBanner'
 import { FoodVoteBanner } from './meals/FoodVoteBanner'
+import { RequestSuggestCard } from '../components/RequestSuggestCard'
 import { usePageTab } from '../components/PageTabs'
 import { useAuth } from '../auth/AuthContext'
 import { HomeBottom, HomeTop } from '../components/landing/HomeInternal'
@@ -55,6 +56,7 @@ export default function HomePage() {
             <FoodVoteBanner />
           </div>
         )}
+        {!hn && <RequestSuggestCard />}   {/* gợi ý đơn soạn sẵn cho Staff trở lên (OP không có) */}
         {/* Thông báo, vinh danh, sinh nhật lên đầu; banner công ty chuyển xuống dưới */}
         {tab === 'overview' && <HomeTop hn={hn} />}
         <section className="lp-hero lp-hero-brand" ref={heroRef}>

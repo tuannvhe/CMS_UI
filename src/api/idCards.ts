@@ -25,7 +25,15 @@ export interface IdCardExtra {
   phone?: string | null
   /** Số liên hệ khẩn cấp (cột EmergencyPhone) */
   emergencyPhone?: string | null
+  /** Ca kíp = mã loại hình làm việc ERP (1 Ca Ngày, 3 Ca Đêm, 10 Kíp Ngày, 11 Kíp Đêm); đẩy lên ERP cùng thẻ */
+  shiftType?: number | null
 }
+
+/** Danh mục ca kíp (mã _TXPRWkType của ERP VINATECVN); trùng ShiftTypes.All ở máy chủ. */
+export const SHIFT_TYPES: { value: number; label: string }[] = [
+  { value: 1, label: 'Ca Ngày' }, { value: 3, label: 'Ca Đêm' }, { value: 10, label: 'Kíp Ngày' }, { value: 11, label: 'Kíp Đêm' },
+]
+export const shiftLabel = (v: number | null | undefined) => SHIFT_TYPES.find((s) => s.value === v)?.label ?? ''
 /** Dòng đã lưu: số CCCD / CMND đầy đủ (máy chủ giải mã khi trả về). */
 export interface IdCardRow {
   id: number; idNo: string; oldIdNo: string | null; fullName: string; dob: string | null; gender: string | null; address: string | null

@@ -39,6 +39,8 @@ export interface EvaluationSet {
   unitLine?: LineRound[] | null
   /** Chỉ có khi mở chi tiết một đơn: HR đã chốt, trùng kỳ với đơn loại khác, số ô điểm đã nhập (mọi tiêu chí), đã có nhận xét. */
   flags?: { finalized: boolean; sharedDate: boolean; marks: number; comments: boolean } | null
+  /** Đơn đã đánh dấu "không còn sử dụng": không tự gửi mail yêu cầu / nhắc đánh giá. */
+  notUsed?: boolean
 }
 export interface ReviewRow {
   employeeId: string; fullName: string; position: string; department: string; typeRate: string; dateRate: string
@@ -59,8 +61,10 @@ export const evaluations = {
   audit: (p: { from?: string; to?: string; department?: string; search?: string; includeDone?: boolean }) => api.get<EvaluationSet[]>('/evaluations/audit', { params: p }).then((r) => r.data),
   auditSet: (employeeId: string, dateRate: string, typeRate: string) =>
     api.get<EvaluationSet>('/evaluations/audit/set', { params: { employeeId, dateRate, typeRate } }).then((r) => r.data),
-  deleteBatch: (items: { employeeId: string; dateRate: string; typeRate: string }[]) =>
-    api.post<{ deleted: number; skipped: { employeeId: string; reason: string }[] }>('/evaluations/audit/delete-batch', { items }).then((r) => r.data),
+  setNotUsed: (items: { employeeId: string; dateRate: string; typeRate: string }[], notUsed: boolean) =>
+    api.put<{ updated: number }>('/evaluations/audit/not-used', { items, notUsed }).then((r) => r.data),
+  deleteBatch: (items: { employeeId: string; dateRate: string; typeRate: string }[], force = false) =>
+    api.post<{ deleted: number; skipped: { employeeId: string; reason: string }[] }>('/evaluations/audit/delete-batch', { items, force }).then((r) => r.data),
   deleteSet: (employeeId: string, dateRate: string, typeRate: string, force: boolean) =>
     api.delete<{ rounds: number; scoreRows: number }>('/evaluations/audit/set', { params: { employeeId, dateRate, typeRate, force } }).then((r) => r.data),
   fixLine: (body: { employeeId: string; dateRate: string; typeRate: string; line: LineRound[]; newDateRate?: string; syncDepartment?: boolean; anyPerson?: boolean }) => api.put('/evaluations/audit/line', body).then(() => undefined),

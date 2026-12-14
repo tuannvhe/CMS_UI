@@ -55,7 +55,7 @@ export interface ImportOptions { departments: string[]; parts: string[]; groups:
 export interface CommitOptions { mappings: Record<string, string>; createAccounts: boolean; groupId?: string; staffGroupId?: string; closeMissing?: boolean }
 export interface EmployeeMove { employeeId: string; fullName: string; fromDepartment: string; toDepartment: string; fromPart: string; toPart: string }
 export interface NameUsage { name: string; count: number; isNew: boolean; hasLine: boolean; suggestion: string | null; normalized: number }
-export interface EmployeeImportResult { inserted: number; updated: number; accountsCreated: number; accountsSkipped: number; closed: number }
+export interface EmployeeImportResult { inserted: number; updated: number; accountsCreated: number; accountsSkipped: number; closed: number; leaversHoldingAssets?: number; itNotified?: boolean }
 
 const imp = '/admin/employee-import'
 

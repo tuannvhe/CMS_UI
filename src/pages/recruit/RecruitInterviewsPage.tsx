@@ -1,56 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Avatar, DatePicker, Button, Card, Col, Empty, Form, Input, Popconfirm, Radio, Row, Segmented, Space, Tag, Grid } from 'antd'
+import { Tooltip, Alert, Avatar, DatePicker, Button, Card, Col, Empty, Form, Input, Popconfirm, Radio, Row, Segmented, Space, Tag, Grid } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { AppstoreOutlined, AuditOutlined, CheckCircleOutlined, ClockCircleOutlined, FileExcelOutlined, PrinterOutlined, UnorderedListOutlined } from '@ant-design/icons'
+import { AppstoreOutlined, AuditOutlined, CheckCircleOutlined, ClockCircleOutlined, EyeInvisibleOutlined, EyeOutlined, FileExcelOutlined, PrinterOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/AuthContext'
-import { averageOfPanel, exportSlotUrl, recruit, SCORE_CRITERIA, type AllInterview, type InkField, type MyInterview, type RecruitScores } from '../../api/recruit'
+import { panelWithoutHrDup, averageOfPanel, exportSlotUrl, recruit, unpackHrNote, SCORE_CRITERIA, type AllInterview, type InkField, type MyInterview, type RecruitScores } from '../../api/recruit'
 import { adminError } from '../../api/userAdmin'
 import { DataTable } from '../../components/DataTable'
 import { AppModal } from '../../components/AppModal'
 import { PageBanner } from '../../components/PageBanner'
 import { useToast } from '../../hooks/useToast'
-import { CandidatePhoto, CvPane, EditEvaluationButton, isRecruitLead, isResultEditor, resTone, ScoreAverageBox, ScoreLine, ScorePicker, ScoreTag, UnlockButton } from './RecruitCommon'
+import { CandidatePhoto, CvPane, EditEvaluationButton, isRecruitLead, isResultEditor, isSalaryViewer, evalTip, resTone, ScoreAverageBox, ScoreLine, ScorePicker, ScoreTag, UnlockButton } from './RecruitCommon'
 import { AgeCell, EduCell, EduRows, ExpCell, ExpRows } from './RecruitCvFacts'
+import { HrReviewCard } from './RecruitHrReview'
 import { printSlotList } from './RecruitPrint'
 import { InkImages, InkToggle, type InkPadHandle } from './InkPad'
 import { trData } from '../../utils/dataText'
-
-/** Điểm / ghi chú riêng của nhân sự cho một lượt (không vào hội đồng, không tính vào điểm trung bình). */
-function HrReviewCard({ item, me }: { item: AllInterview; me?: string }) {
-  const { t } = useTranslation()
-  const msg = useToast()
-  const qc = useQueryClient()
-  const mineRev = item.hrReviews?.find((r) => r.userId === me)
-  const [form] = Form.useForm<{ scores?: Partial<RecruitScores>; note?: string }>()
-  useEffect(() => { form.setFieldsValue({ scores: mineRev?.scores ?? undefined, note: mineRev?.note ?? '' }) }, [form, mineRev])
-  const save = useMutation({
-    mutationFn: (v: { scores?: Partial<RecruitScores>; note?: string }) => {
-      const sc = v.scores && SCORE_CRITERIA.every((k) => v.scores![k]) ? (v.scores as RecruitScores) : null
-      if (v.scores && Object.values(v.scores).some(Boolean) && !sc) return Promise.reject(new Error('scores'))
-      return recruit.hrReview(item.interview.id, sc, v.note ?? '')
-    },
-    onSuccess: () => { msg.success(t('usr.saved')); qc.invalidateQueries({ queryKey: ['recruit'] }) },
-    onError: (e) => { const { detail, code } = adminError(e); msg.error(t(`rec.err.${detail || code || (e as Error).message}`, { defaultValue: t('usr.err.generic') })) },
-  })
-  const others = (item.hrReviews ?? []).filter((r) => r.userId !== me)
-  return (
-    <Card title={t('rec.hrReview')} style={{ marginBottom: 16 }}>
-      <div className="cell-muted" style={{ marginBottom: 10 }}>{t('rec.hrReviewHint')}</div>
-      <Form form={form} layout="vertical" onFinish={(v) => save.mutate(v)}>
-        {SCORE_CRITERIA.map((k) => <Form.Item key={k} name={['scores', k]} label={t(`rec.sc.${k}`)} style={{ marginBottom: 8 }}><ScorePicker /></Form.Item>)}
-        <Form.Item name="note" label={t('rec.hrReviewNote')} rules={[{ max: 1000 }]}><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item>
-        <Button type="primary" htmlType="submit" loading={save.isPending}>{t('rec.hrReviewSave')}</Button>
-      </Form>
-      {others.length > 0 && (
-        <Space direction="vertical" style={{ width: '100%', marginTop: 14 }}>
-          {others.map((r) => <div key={r.userId}><b>{r.name ?? r.userId}</b> {r.scores && <ScoreTag scores={r.scores} />}{r.note && <div>{r.note}</div>}</div>)}
-        </Space>
-      )}
-    </Card>
-  )
-}
 
 /**
  * Người phỏng vấn (máy tính / tablet): lịch của mình, xem CV ngay trong lúc phỏng vấn và nhập đánh giá. Nút lớn, bố cục xếp dọc trên màn hẹp.
@@ -64,6 +30,8 @@ export default function RecruitInterviewsPage() {
   const canAll = !!user?.isAdmin || !!user?.grantedPages?.includes('recruitManage')
   const lead = isRecruitLead(user)
   const editor = isResultEditor(user)
+  const salaryOk = isSalaryViewer(user)
+  const [showSal, setShowSal] = useState(false)   // mặc định ẩn; bấm mắt ở tiêu đề cột để xem hàng loạt
   // HR / quản trị mặc định vào tab Tất cả; người được mời phỏng vấn chỉ có tab Của tôi
   const [all, setAll] = useState(canAll)
   const [viewing, setViewing] = useState<AllInterview | null>(null)
@@ -131,7 +99,8 @@ export default function RecruitInterviewsPage() {
   const expired = (m: MyInterview) => m.interview.status === 'planned' && !m.mine.result && !!m.evalUntil && Date.now() >= new Date(m.evalUntil).getTime()
   const canAmend = (m: MyInterview) => !!m.mine.result && !!m.amendUntil && Date.now() <= new Date(m.amendUntil).getTime()
   const startAmend = (m: MyInterview) => { form.setFieldsValue({ result: m.mine.result ?? undefined, strengths: m.mine.strengths ?? undefined, weaknesses: m.mine.weaknesses ?? undefined, comment: m.mine.comment ?? undefined, scores: m.mine.scores ?? undefined }); setAmending(true) }
-  const canEvaluate = (m: MyInterview) => m.interview.status === 'planned' && !m.mine.result && m.application.status === 'scheduled' && !expired(m)
+  // Nhân sự (HR / quyền quản lý tuyển dụng) đánh giá bằng phiếu HR ở tab Tất cả, không đánh giá bên hội đồng dù có được thêm vào hội đồng
+  const canEvaluate = (m: MyInterview) => !canAll && m.interview.status === 'planned' && !m.mine.result && m.application.status === 'scheduled' && !expired(m)
   // Chia theo ca phỏng vấn: mỗi tab là một khung giờ bắt đầu (ngày + giờ); mặc định mở ca sắp tới gần nhất
   const slotOf = (v: string) => { const d = new Date(v); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }
   const slotLabel = (v: string) => new Date(v).toLocaleString(i18n.language, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -153,6 +122,11 @@ export default function RecruitInterviewsPage() {
   const inSlot = <T extends { interview: { startAt: string } }>(list: T[]) => (slot ? list.filter((m) => slotOf(m.interview.startAt) === slot) : day ? list.filter((m) => dayOf(m.interview.startAt) === day) : list)
   const items = inSlot(q.data ?? [])
   const allItems = inSlot(qa.data ?? [])
+  // Lương lấy từ máy chủ (kiểm quyền + ghi nhật ký) chỉ khi bấm mắt, cho các hồ sơ đang hiện trong danh sách (tối đa 300)
+  const salIds = [...new Set(allItems.map((m) => m.application.id))].slice(0, 300).sort((x, y) => x - y)
+  const salQ = useQuery({ queryKey: ['recruit', 'salaries', salIds.join(',')], queryFn: () => recruit.salaries(salIds), enabled: salaryOk && showSal && all && salIds.length > 0, staleTime: 60_000, retry: false })
+  useEffect(() => { if (salQ.isError) { setShowSal(false); msg.error(t('rg.sal.err')) } }, [salQ.isError]) // eslint-disable-line react-hooks/exhaustive-deps
+  const money = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString(i18n.language))
 
   /** Điểm danh có mặt / vắng của HR cho từng lượt, ngay trên lịch. */
   const attendCell = (m: AllInterview) => {
@@ -168,6 +142,10 @@ export default function RecruitInterviewsPage() {
     )
   }
   const myStatus = (m: MyInterview) => m.mine.result ? <Tag color={resTone(m.mine.result)}>{t(`rec.res.${m.mine.result}`)}</Tag> : m.interview.status === 'planned' ? <Tag color="blue">{t('rec.waiting')}</Tag> : <Tag>{t(`rec.iv.${m.interview.status}`)}</Tag>
+  // Đánh giá riêng của nhân sự: thẻ tím "tên · điểm", rê chuột xem ý kiến
+  const hrTags = (list?: { userId: string; name: string | null; scores: RecruitScores | null; note: string | null }[]) => (list ?? []).filter((h) => h.scores || h.note).map((h) => (
+    <Tooltip key={`hr${h.userId}`} title={evalTip(t, h.scores, unpackHrNote(h.note))} overlayStyle={{ whiteSpace: 'pre-line', maxWidth: 420 }}><Tag color="purple">{t('rg.hr.tag')}: {h.name ?? h.userId}{h.scores ? ` · ${SCORE_CRITERIA.reduce((n, k) => n + h.scores![k], 0)}` : ''}{h.note ? ' 💬' : ''}</Tag></Tooltip>
+  ))
   const who = (a: MyInterview['application']) => (
     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
       {a.hasFile ? <CandidatePhoto id={a.id} name={a.fullName} /> : null}
@@ -181,21 +159,35 @@ export default function RecruitInterviewsPage() {
     { title: t('rec.cvf.edu'), key: 'edu', width: 280, render: (_: unknown, m) => <div><b><EduCell value={m.application.education} /></b><EduRows cv={m.cv} /></div> },
     { title: t('rec.cvf.birth'), key: 'birth', width: 90, render: (_: unknown, m) => <AgeCell app={m.application} /> },
   ]
+  const dmy = (v?: string | null) => (v ? v.slice(0, 10).split('-').reverse().join('/') : '')
+  const availCol = <T extends object>(get: (m: T) => string | null | undefined): ColumnsType<T>[number] => ({ title: t('rec.pf.availableFrom'), key: 'availFrom', width: 130, sorter: (a, b) => (get(a) ?? '9999').localeCompare(get(b) ?? '9999'), render: (_: unknown, m: T) => dmy(get(m)) || <span className="cell-muted">—</span> })
   const mineCols: ColumnsType<MyInterview> = [
     { title: t('rec.when'), width: 170, render: (_: unknown, m) => time(m.interview.startAt), sorter: (a, b) => a.interview.startAt.localeCompare(b.interview.startAt), defaultSortOrder: 'ascend' },
     { title: t('rec.fullName'), width: 260, render: (_: unknown, m) => who(m.application) },
     ...factCols<MyInterview>(),
+    availCol<MyInterview>((m) => m.profile?.availableFrom),
     { title: t('rec.round'), width: 160, render: (_: unknown, m) => where(m.interview) },
-    { title: t('cov.status'), width: 170, render: (_: unknown, m) => <Space size={4} wrap>{myStatus(m)}{m.mine.scores && <ScoreTag scores={m.mine.scores} />}{m.average && <Tag color="green">{t('rec.avg.short')} {m.average.total}/20</Tag>}</Space> },
+    { title: t('cov.status'), width: 300, render: (_: unknown, m) => <Space size={4} wrap>{myStatus(m)}{m.mine.scores && <ScoreTag scores={m.mine.scores} />}{m.average && <Tag color="green">{t('rec.avg.short')} {m.average.total}/20</Tag>}{hrTags(m.hrReviews)}</Space> },
     { title: '', width: 150, render: (_: unknown, m) => <Button type={canEvaluate(m) ? 'primary' : 'default'} onClick={() => setActive(m)}>{t(canEvaluate(m) ? 'rec.evaluateShort' : 'rec.open')}</Button> },
   ]
   const allCols: ColumnsType<AllInterview> = [
     { title: t('rec.when'), width: 170, render: (_: unknown, m) => time(m.interview.startAt), sorter: (a, b) => a.interview.startAt.localeCompare(b.interview.startAt), defaultSortOrder: 'ascend' },
     { title: t('rec.fullName'), width: 260, render: (_: unknown, m) => who(m.application) },
+    ...(salaryOk ? [{
+      title: <Space size={6}>{t('rg.sal.col')}<Button type="text" size="small" aria-label={t(showSal ? 'rg.sal.hide' : 'rg.sal.show')} title={t(showSal ? 'rg.sal.hide' : 'rg.sal.show')} icon={showSal ? <EyeOutlined /> : <EyeInvisibleOutlined />} loading={showSal && salQ.isFetching} onClick={(e) => { e.stopPropagation(); setShowSal((v) => !v) }} /></Space>,
+      key: 'salary', width: 260,
+      render: (_: unknown, m: AllInterview) => {
+        if (!showSal) return <span className="cell-muted">••••••</span>
+        if (salQ.isLoading) return <span className="cell-muted">{t('rg.sal.loading')}</span>
+        const s = salQ.data?.[String(m.application.id)]
+        return s ? <div><div>{t('rg.sal.cur')}: <b>{money(s.currentSalary)}</b></div><div>{t('rg.sal.exp')}: <b>{money(s.expectedSalary)}</b></div></div> : <span className="cell-muted">—</span>
+      },
+    }] as ColumnsType<AllInterview> : []),
     ...factCols<AllInterview>(),
+    availCol<AllInterview>((m) => m.availableFrom),
     { title: t('rec.round'), width: 160, render: (_: unknown, m) => where(m.interview) },
     { title: t('rec.attendance'), width: 170, render: (_: unknown, m) => attendCell(m) },
-    { title: t('rec.panel'), render: (_: unknown, m) => <Space size={4} wrap>{m.interview.panel.map((p) => <Tag key={p.id} color={resTone(p.result)}>{p.interviewerName ?? p.interviewerId}{p.scores ? ` · ${SCORE_CRITERIA.reduce((n, k) => n + p.scores![k], 0)}` : ''}</Tag>)}</Space> },
+    { title: t('rec.panel'), width: 460, render: (_: unknown, m) => <Space size={4} wrap>{panelWithoutHrDup(m.interview.panel, m.hrReviews).map((p) => <Tooltip key={p.id} title={evalTip(t, p.scores, p)} overlayStyle={{ whiteSpace: 'pre-line', maxWidth: 420 }}><Tag color={resTone(p.result)}>{p.interviewerName ?? p.interviewerId}{p.scores ? ` · ${SCORE_CRITERIA.reduce((n, k) => n + p.scores![k], 0)}` : ''}</Tag></Tooltip>)}{hrTags(m.hrReviews)}</Space> },
     { title: '', width: 110, render: (_: unknown, m) => <Button onClick={() => setViewing(m)}>{t('rec.open')}</Button> },
   ]
 
@@ -239,9 +231,9 @@ export default function RecruitInterviewsPage() {
         </div>
       )}
       {layout === 'table' ? (all
-        ? <DataTable<AllInterview> className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={qa.isLoading} columns={allCols} dataSource={allItems} pagination={{ pageSize: 50, showSizeChanger: false }}
+        ? <DataTable<AllInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={qa.isLoading} columns={allCols} dataSource={allItems} pagination={{ pageSize: 50, showSizeChanger: false }}
             onRow={(m) => ({ onClick: () => setViewing(m), style: { cursor: 'pointer' } })} locale={{ emptyText: qa.isError ? t('usr.err.generic') : t('rec.emptyInterviews') }} />
-        : <DataTable<MyInterview> className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={q.isLoading} columns={mineCols} dataSource={items} pagination={{ pageSize: 50, showSizeChanger: false }}
+        : <DataTable<MyInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={q.isLoading} columns={mineCols} dataSource={items} pagination={{ pageSize: 50, showSizeChanger: false }}
             onRow={(m) => ({ onDoubleClick: () => setActive(m) })} locale={{ emptyText: q.isError ? t('usr.err.generic') : t('rec.emptyInterviews') }} />
       ) : all ? (allItems.length === 0 ? <Empty description={qa.isError ? t('usr.err.generic') : t('rec.emptyInterviews')} /> : (
         <Row gutter={[16, 16]}>
@@ -363,13 +355,13 @@ export default function RecruitInterviewsPage() {
                 <div style={{ marginTop: 12 }}><b>{t('rec.cvf.exp')}: <ExpCell app={a} /></b><ExpRows cv={viewing.cv} /></div>
                 <div style={{ marginTop: 8 }}><b>{t('rec.cvf.edu')}: <EduCell value={a.education} /></b><EduRows cv={viewing.cv} /></div>
               </Card>
-              <HrReviewCard item={viewing} me={user?.userId} />
-              {viewing.interview.status === 'planned' && a.status === 'scheduled' && viewing.interview.panel.some((p) => p.interviewerId === user?.userId) && (
+              <HrReviewCard interviewId={viewing.interview.id} reviews={viewing.hrReviews} me={user?.userId} />
+              {!canAll && viewing.interview.status === 'planned' && a.status === 'scheduled' && viewing.interview.panel.some((p) => p.interviewerId === user?.userId) && (
                 <Button type="primary" size="large" block style={{ marginBottom: 16 }} loading={joinAndEvaluate.isPending} onClick={() => joinAndEvaluate.mutate(viewing)}>{t('rec.evaluateShort')}</Button>
               )}
               <Card title={t('rec.panel')}>
                 <Space direction="vertical" style={{ width: '100%' }}>
-                  {viewing.interview.panel.map((p) => (
+                  {panelWithoutHrDup(viewing.interview.panel, viewing.hrReviews).map((p) => (
                     <div key={p.id}><b>{p.interviewerName ?? p.interviewerId}</b> {p.result ? <Tag color={resTone(p.result)}>{t(`rec.res.${p.result}`)}</Tag> : <Tag>{t('rec.waiting')}</Tag>}
                       {p.scores && <ScoreTag scores={p.scores} />}
                       {p.result && editor && !['screen_fail', 'withdrawn'].includes(a.status) && ['planned', 'done'].includes(viewing.interview.status) && <EditEvaluationButton interviewId={viewing.interview.id} member={p} final={['pass', 'fail'].includes(a.status)} />}
@@ -379,7 +371,7 @@ export default function RecruitInterviewsPage() {
                       {p.result && <InkImages interviewId={viewing.interview.id} interviewerId={p.interviewerId} />}</div>
                   ))}
                 </Space>
-                {(() => { const avg = averageOfPanel(viewing.interview.panel); return avg ? <ScoreAverageBox avg={avg} /> : null })()}
+                {(() => { const avg = averageOfPanel(panelWithoutHrDup(viewing.interview.panel, viewing.hrReviews), viewing.hrReviews ?? []); return avg ? <ScoreAverageBox avg={avg} /> : null })()}
               </Card>
             </Col>
           </Row>

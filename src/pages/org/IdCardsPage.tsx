@@ -1,3 +1,4 @@
+import { BANK_OPTIONS } from '../../api/vnBanks'
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Alert, AutoComplete, Avatar, Button, Card, DatePicker, Input, Popconfirm, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -14,7 +15,7 @@ import {
   DRAFT_FIELDS, toIsoDate, cleanCell, draftErrors, draftToInput, emptyDraft, newDraftKey, idCardError, idCards, isPending, parseClipboard, parseQr, qrLostAccents,
   type AddressConversion, type DraftField, type IdCardDraft, type IdCardInput, type IdCardRow,
 } from '../../api/idCards'
-import { matchRow, resolveSite, SITE_FACTORY } from '../../api/idCards'
+import { matchRow, resolveSite, SHIFT_TYPES, SITE_FACTORY } from '../../api/idCards'
 import { erpKey, orgValueOf, useErpMasters } from './erpMasters'
 import { DEFAULT_ETHNICITY, ETHNICITIES } from '../../api/ethnicities'
 import TempAddressPicker from './TempAddressPicker'
@@ -38,7 +39,7 @@ const MONO_STYLE = { fontFamily: 'ui-monospace, Consolas, monospace' }
 const fmtDate = (s: string | null) => (s ? dayjs(s).format('DD/MM/YYYY') : '')
 
 /** Các ô sửa được trực tiếp trên bảng Đã lưu (số CCCD, ngày sinh… lấy từ thẻ nên sửa trong hộp Sửa). */
-type ListEditKey = 'factory' | 'dob' | 'gender' | 'address' | 'issueDate' | 'startDate' | 'employeeId' | 'position' | 'department' | 'title' | 'fullName' | 'ethnicity' | 'newAddress' | 'tempAddress' | 'bankName' | 'bankAccount' | 'fingerCode' | 'referrer' | 'note' | 'phone' | 'emergencyPhone'
+type ListEditKey = 'factory' | 'dob' | 'gender' | 'address' | 'issueDate' | 'startDate' | 'employeeId' | 'position' | 'department' | 'title' | 'fullName' | 'ethnicity' | 'newAddress' | 'tempAddress' | 'bankName' | 'bankAccount' | 'fingerCode' | 'referrer' | 'note' | 'phone' | 'emergencyPhone' | 'shiftType'
 const listBase = (r: IdCardRow, k: ListEditKey): string => {
   switch (k) {
     case 'startDate': return fmtDate(r.extra.startDate)
@@ -50,6 +51,7 @@ const listBase = (r: IdCardRow, k: ListEditKey): string => {
     case 'fullName': return r.fullName
     case 'newAddress': return r.newAddress ?? ''
     case 'note': return r.note ?? ''
+    case 'shiftType': return r.extra.shiftType != null ? String(r.extra.shiftType) : ''
     default: return r.extra[k] ?? ''
   }
 }
@@ -66,6 +68,7 @@ const listEditInput = (r: IdCardRow, e: Partial<Record<ListEditKey, string>>): I
       startDate: date('startDate', r.extra.startDate), factory: g('factory', r.extra.factory),
       position: g('position', r.extra.position), department: g('department', r.extra.department), title: g('title', r.extra.title), ethnicity: g('ethnicity', r.extra.ethnicity),
       tempAddress: g('tempAddress', r.extra.tempAddress), bankName: g('bankName', r.extra.bankName), fingerCode: g('fingerCode', r.extra.fingerCode), referrer: g('referrer', r.extra.referrer), phone: g('phone', r.extra.phone), emergencyPhone: g('emergencyPhone', r.extra.emergencyPhone),
+      shiftType: e.shiftType !== undefined ? (e.shiftType ? Number(e.shiftType) : null) : (r.extra.shiftType ?? null),
       bankAccount: e.bankAccount !== undefined ? (e.bankAccount.replace(/\D/g, '') || null) : (r.extra.bankAccount ?? null),
     },
   }
@@ -464,8 +467,8 @@ export default function IdCardsPage() {
     ...DRAFT_FIELDS.flatMap((field, col) => [{
       title: t(`idc.col.${field}`), key: field, width: WIDTH[field], fixed: undefined,
       render: (_: unknown, r: IdCardDraft, row: number) => field === 'newAddress' ? newAddressCell(r, row, col)
-        : field === 'position' || field === 'department' || field === 'ethnicity' || field === 'title' ? (
-        <AutoComplete variant="borderless" size="small" style={{ width: '100%' }} className="idc-cell" value={r[field]} options={field === 'position' ? roleOptions : field === 'ethnicity' ? ethOptions : field === 'title' ? erpM.titleOptions : deptOptions}
+        : field === 'position' || field === 'department' || field === 'ethnicity' || field === 'title' || field === 'bankName' ? (
+        <AutoComplete variant="borderless" size="small" style={{ width: '100%' }} className="idc-cell" value={r[field]} options={field === 'position' ? roleOptions : field === 'ethnicity' ? ethOptions : field === 'title' ? erpM.titleOptions : field === 'bankName' ? BANK_OPTIONS : deptOptions}
           status={(field === 'position' && erpM.badPos(r.position)) || (field === 'department' && deptWarn(r.department)) ? 'warning' : undefined}
           filterOption={foldFilter()} onChange={(v: string) => setCell(r.key, field, v)}>
           <Input variant="borderless" size="small" data-cell={`${row}:${col}`} onPaste={(e) => onCellPaste(e, row, col)} onKeyDown={(e) => onCellKey(e, row, col)} />
@@ -575,6 +578,12 @@ export default function IdCardsPage() {
             status={opts.warn?.(v) ? 'warning' : undefined} onChange={onChange} />
         : <Input variant="underlined" size="small" style={style} value={v} placeholder={opts?.placeholder} status={opts?.warn?.(v) ? 'warning' : undefined} onChange={(e) => onChange(e.target.value)} />
     }
+  /** Ca kíp: chọn trực tiếp trên bảng (như các ô khác, bấm Lưu để ghi; sửa xong tự cập nhật ERP nếu người đó đã có bên ERP). */
+  const shiftCell = (_: unknown, r: IdCardRow) => {
+    const v = editVal(r, 'shiftType')
+    return <Select variant="underlined" size="small" showSearch allowClear optionFilterProp="label" style={{ width: '100%', ...(edits[r.id]?.shiftType !== undefined ? DIRTY_STYLE : {}) }}
+      value={v ? Number(v) : undefined} options={SHIFT_TYPES} placeholder={t('idc.col.shift')} onChange={(nv?: number) => setEdit(r, 'shiftType', nv == null ? '' : String(nv))} />
+  }
   const photoCell = (r: IdCardRow) => <EmployeePhoto employeeId={r.employeeId} src={r.photoUrl} name={r.fullName} />
   const listCols: ColumnsType<IdCardRow> = [
     { title: t('idc.col.photo'), key: 'photo', width: 96, render: (_: unknown, r: IdCardRow) => photoCell(r) },
@@ -606,6 +615,7 @@ export default function IdCardsPage() {
       )
     } },
     { title: t('idc.col.title'), key: 'title', dataIndex: ['extra', 'title'], width: 100, render: editCell('title', { options: erpM.titleOptions }) },
+    { title: t('idc.col.shift'), key: 'shiftType', dataIndex: ['extra', 'shiftType'], width: 130, render: shiftCell },
     { title: t('idc.col.factory'), key: 'factory', dataIndex: ['extra', 'factory'], width: 120, render: editCell('factory', { options: Object.values(SITE_FACTORY).map((v) => ({ value: v })) }) },
     { title: t('idc.col.fullName'), dataIndex: 'fullName', width: 190, sorter: (a, b) => a.fullName.localeCompare(b.fullName, 'vi'), render: editCell('fullName') },
     { title: t('idc.col.dob'), dataIndex: 'dob', width: 115, render: editCell('dob', { placeholder: 'dd/mm/yyyy', warn: (v) => !!v.trim() && !toIsoDate(v) }) },
@@ -618,7 +628,7 @@ export default function IdCardsPage() {
     { title: t('idc.col.issueDate'), dataIndex: 'issueDate', width: 115, render: editCell('issueDate', { placeholder: 'dd/mm/yyyy', warn: (v) => !!v.trim() && !toIsoDate(v) }) },
     { title: t('idc.col.issuePlace'), key: 'issuePlace', width: 120, render: (_, r) => (r.issueDate ? (r.issueDate >= '2024-07-01' ? t('idc.issuer.mps') : t('idc.issuer.police')) : '') },   // như khi đẩy ERP: cấp từ 01/07/2024 = Bộ Công an
     { title: t('idc.col.tempAddress'), key: 'tempAddress', dataIndex: ['extra', 'tempAddress'], width: 220, render: editCell('tempAddress') },
-    { title: t('idc.col.bankName'), key: 'bankName', dataIndex: ['extra', 'bankName'], width: 150, render: editCell('bankName') },
+    { title: t('idc.col.bankName'), key: 'bankName', dataIndex: ['extra', 'bankName'], width: 150, render: editCell('bankName', { options: BANK_OPTIONS }) },
     { title: t('idc.col.bankAccount'), key: 'bankAccount', width: 170, render: editCell('bankAccount', { mono: true }) },
     { title: t('idc.col.referrer'), key: 'referrer', dataIndex: ['extra', 'referrer'], width: 170, render: editCell('referrer') },
     { title: t('idc.col.note'), dataIndex: 'note', width: 160, render: editCell('note') },

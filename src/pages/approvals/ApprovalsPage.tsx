@@ -16,6 +16,7 @@ import { PageTabs, usePageTab } from '../../components/PageTabs'
 import ApprovalDoneTab from './ApprovalDoneTab'
 import { localDayName } from '../../utils/format'
 import { useToast } from '../../hooks/useToast'
+import { usePruneSelection } from '../../hooks/usePruneSelection'
 
 type RejectTarget = { level: number; groupId: string; id?: number; label: string }
 
@@ -30,6 +31,8 @@ function GroupRows({ kind, group, onReject, onApprove, approving }: { kind: Appr
   const isGoOut = kind === 'goout'
   const isShort = isSingleApprover(kind)   // ra ngoài / đi muộn / về sớm
   const [picked, setPicked] = useState<number[]>([])
+  const rowIds = useMemo(() => q.data?.map((r) => r.id), [q.data])
+  usePruneSelection(picked, setPicked, rowIds)
   const sender = {
     title: t('req.sender'), width: 160,
     render: (_: unknown, r: ApprovalRow) => (
@@ -175,6 +178,7 @@ function KindPanel({ kind }: { kind: ApprovalKind }) {
     onError: (e) => { msg.error(errText(e)); refresh() },
   })
   const [pickedGroups, setPickedGroups] = useState<string[]>([])
+  usePruneSelection(pickedGroups, setPickedGroups, useMemo(() => groups.map((g) => `${g.level}|${g.groupId}`), [groups]))
   const approveMany = useMutation({
     mutationFn: () => approvals.approveMany(kind, pickedGroups.map((k) => { const [level, ...rest] = k.split('|'); return { level: Number(level), groupId: rest.join('|') } })),
     onSuccess: (r) => {

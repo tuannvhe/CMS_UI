@@ -24,6 +24,7 @@ const FRESH_MS = 3 * 24 * 60 * 60 * 1000   // thông báo đăng trong 3 ngày g
 export function HomeTop({ hn = false }: { hn?: boolean }) {
   /* 2026-11-26 [Truong] - HN: notices + birthdays from CMS_HN; honor card stays VINA-only (no data in CMS_HN) */
   return (
+    <>
     <div className="lp-grid">
       {hn ? <HnHomeNotice /> : <HomeNotice />}
       <div className="lp-side">
@@ -31,6 +32,7 @@ export function HomeTop({ hn = false }: { hn?: boolean }) {
         {!hn && <HonorCard />}
       </div>
     </div>
+    </>
   )
 }
 

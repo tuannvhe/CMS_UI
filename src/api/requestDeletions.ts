@@ -1,6 +1,6 @@
 import { api } from './client'
 
-export type DeletableKind = 'overtime' | 'finger' | 'leave'
+export type DeletableKind = 'overtime' | 'finger' | 'leave' | 'hysupport'
 
 /** Một đơn đã duyệt đủ cấp. Đơn nghỉ (mọi loại nghỉ) dùng date → dateTo; amount là số giờ (tăng ca, quên vân tay) hoặc số ngày (đơn nghỉ). */
 export interface ApprovedRow {

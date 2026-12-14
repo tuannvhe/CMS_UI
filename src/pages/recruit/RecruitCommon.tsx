@@ -3,7 +3,7 @@ import { Button, Input, Popconfirm, Radio, Segmented, Spin, Tag, Tooltip } from 
 import { DownloadOutlined, EditOutlined, FieldTimeOutlined, TranslationOutlined, UnlockOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { cvEnglishUrl, cvKoreanUrl, cvMaskedUrl, cvUrl, photoUrl, recruit, SCORE_CRITERIA, scoreTotal, type PanelMember, type PanelScore, type RecruitEvent, type RecruitScores, type ScoreAverage } from '../../api/recruit'
+import { cvEnglishUrl, cvKoreanUrl, cvMaskedUrl, cvUrl, photoUrl, recruit, SCORE_CRITERIA, scoreTotal, unpackHrNote, type PanelMember, type PanelScore, type RecruitEvent, type RecruitScores, type ScoreAverage } from '../../api/recruit'
 import { adminError } from '../../api/userAdmin'
 import { AppModal } from '../../components/AppModal'
 import { useToast } from '../../hooks/useToast'
@@ -446,19 +446,30 @@ export function CandidatePhoto({ id, name, height = 72 }: { id: number; name: st
     : <img src={version ? `${photoUrl(id)}?v=${version}` : photoUrl(id)} alt={name} loading="lazy" onError={() => setBad(true)} style={{ ...box, objectFit: 'cover', display: 'block' }} />
 }
 
+/** Nội dung khung rê chuột của một phiếu đánh giá: điểm từng tiêu chí + điểm mạnh / điểm yếu / nhận xét của người đó. */
+export function evalTip(t: (k: string) => string, scores?: RecruitScores | null, n?: { strengths?: string | null; weaknesses?: string | null; comment?: string | null }): string | undefined {
+  const lines = [
+    ...(scores ? [...SCORE_CRITERIA.map((k) => `${t(`rec.sc.${k}`)}: ${scores[k]}`), `= ${scoreTotal(scores)}/20`] : []),
+    ...(n?.strengths ? [`+ ${n.strengths}`] : []), ...(n?.weaknesses ? [`− ${n.weaknesses}`] : []), ...(n?.comment ? [`${t('rec.bgkComment')}: ${n.comment}`] : []),
+  ]
+  return lines.length ? lines.join('\n') : undefined
+}
+
 /** Điểm từng người phỏng vấn đã nhập (dưới điểm trung bình ở cột Điểm PV); rê chuột để xem 4 tiêu chí. */
-export function PanelScoreList({ items }: { items?: PanelScore[] }) {
+export function PanelScoreList({ items: rawItems }: { items?: PanelScore[] }) {
   const { t } = useTranslation()
-  if (!items || items.length === 0) return null
+  if (!rawItems || rawItems.length === 0) return null
+  // Người trong hội đồng chưa nộp phiếu mà đã có phiếu HR riêng (cùng lượt): chỉ hiện phiếu HR, tránh trùng
+  const items = rawItems.filter((p) => p.hr || p.scores || p.result || !rawItems.some((q) => q.hr && q.round === p.round && q.userId.trim().toLowerCase() === p.userId.trim().toLowerCase()))
   const multi = new Set(items.map((p) => p.round)).size > 1   // hồ sơ nhiều vòng: ghi rõ V1 / V2
   return (
     <div className="rec-pscores">
       {items.map((p) => (
-        <Tooltip key={`${p.round}-${p.userId}`} title={p.scores ? SCORE_CRITERIA.map((k) => `${t(`rec.sc.${k}`)}: ${p.scores![k]}`).join(' · ') : undefined}>
+        <Tooltip key={`${p.round}-${p.userId}${p.hr ? '-hr' : ''}`} title={evalTip(t, p.scores, p.hr ? unpackHrNote(p.note) : p)} overlayStyle={{ whiteSpace: 'pre-line', maxWidth: 420 }}>
           <div>
             {multi && <span className="rd">V{p.round}</span>}
-            <span className="who">{p.name ?? p.userId}</span>
-            {p.scores ? <b>{scoreTotal(p.scores)}/20</b> : <span className="cell-muted">{t('rec.waiting')}</span>}
+            <span className="who">{p.hr && <Tag color="purple" style={{ marginInlineEnd: 4 }}>{t('rg.hr.tag')}</Tag>}{p.name ?? p.userId}</span>
+            {p.scores ? <b>{scoreTotal(p.scores)}/20</b> : p.hr ? <span className="cell-muted">{p.note ? '💬' : '—'}</span> : <span className="cell-muted">{t('rec.waiting')}</span>}
             {p.result && <span className={p.result === 'pass' ? 'ok' : 'bad'}>{p.result === 'pass' ? '✓' : p.result === 'consider' ? '?' : '✗'}</span>}
           </div>
         </Tooltip>

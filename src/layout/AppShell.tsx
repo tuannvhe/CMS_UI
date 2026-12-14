@@ -18,7 +18,10 @@ import { FloatingHScroll } from '../components/FloatingHScroll'
 import { PushRequiredGate } from '../components/PushRequiredGate'
 import { FoodVoteGate, useFoodVoteLock } from '../pages/meals/FoodVoteGate'
 import { UserPanel } from './UserPanel'
+import { MobileTabBar } from './MobileTabBar'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
+import { CompactSidebar, NAV_W_DEFAULT, NAV_W_MAX, NAV_W_MIN } from './CompactSidebar'
+import { useNavMode } from '../hooks/useNavMode'
 
 /**
  * Khung ứng dụng theo wireframe:
@@ -49,6 +52,14 @@ export default function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   // Ẩn / hiện thanh menu bên cạnh (nhớ theo trình duyệt)
   const [sideHidden, setSideHidden] = useState(() => { try { return localStorage.getItem('cmsvn.sideHidden') === '1' } catch { return false } })
+  // Kiểu menu: gọn có ghim (mặc định) hoặc kiểu cũ; cơ sở HN dùng menu riêng nên luôn kiểu cũ
+  const { mode: navMode } = useNavMode()
+  const compact = navMode === 'compact' && !isHn
+  const [csCollapsed, setCsCollapsed] = useState(() => { try { return localStorage.getItem('cmsvn.navCollapsed') === '1' } catch { return false } })
+  // Độ rộng menu gọn (kéo mép để đổi, nhớ theo trình duyệt)
+  const [csWidth, setCsWidth] = useState(() => { try { const n = Number(localStorage.getItem('cmsvn.navWidth')); return n >= NAV_W_MIN && n <= NAV_W_MAX ? n : NAV_W_DEFAULT } catch { return NAV_W_DEFAULT } })
+  const changeCsWidth = (w: number) => { setCsWidth(w); try { localStorage.setItem('cmsvn.navWidth', String(w)) } catch { /* bỏ qua */ } }
+  const toggleCs = () => setCsCollapsed((v) => { try { localStorage.setItem('cmsvn.navCollapsed', v ? '0' : '1') } catch { /* bỏ qua */ } return !v })
   const toggleSide = () => setSideHidden((v) => { try { localStorage.setItem('cmsvn.sideHidden', v ? '0' : '1') } catch { /* bỏ qua */ } return !v })
 
   // Về đầu trang khi đổi trang
@@ -68,7 +79,7 @@ export default function AppShell() {
 
   return (
     <>
-      <div className={`app-shell${sideHidden ? ' side-hidden' : ''}${voteLock ? ' fv-locked' : ''}`}>
+      <div style={compact && !csCollapsed ? ({ '--nvc-w': `${csWidth}px` } as React.CSSProperties) : undefined} className={`app-shell${compact ? ` nav-compact${csCollapsed ? ' nvc-collapsed' : ''}` : sideHidden ? ' side-hidden' : ''}${voteLock ? ' fv-locked' : ''}`}>
         <header className="app-mobilebar">
           <button type="button" className="rail-btn" aria-label={t('common.menu')} onClick={() => setDrawerOpen(true)}><MenuOutlined /></button>
           <strong style={{ flex: 1, fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(page.labelKey)}</strong>
@@ -77,7 +88,9 @@ export default function AppShell() {
 
         <TopBar onSearch={() => setPaletteOpen(true)} />
 
-        {isHn ? <HnLeftRail flyout={sideHidden} /> : <LeftRail flyout={sideHidden} />}
+        {compact
+          ? <CompactSidebar collapsed={csCollapsed} onToggle={toggleCs} onSearch={() => setPaletteOpen(true)} width={csWidth} onWidth={changeCsWidth} />
+          : isHn ? <HnLeftRail flyout={sideHidden} /> : <LeftRail flyout={sideHidden} />}
 
         <aside className="app-side" aria-label={t('common.menu')}>
           {!sideHidden && (isHn ? <HnWorkspaceSidebar /> : <WorkspaceSidebar />)}
@@ -92,6 +105,7 @@ export default function AppShell() {
         </main>
 
 
+        {!isHn && !voteLock && <MobileTabBar onMenu={() => setDrawerOpen(true)} />}
         <StatusBar />
         {!isHn && <QaPanel />}
         <OccasionDecor />
@@ -107,16 +121,22 @@ export default function AppShell() {
         onClose={() => setDrawerOpen(false)}
         closable={false}
         size={300}
-        styles={{ body: { padding: 12 } }}
+        styles={{ body: { padding: compact ? 0 : 12 } }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-          <div className="rail-logo" style={{ margin: 0 }} aria-hidden><img src={logoMark} alt="" /></div>
-          <strong style={{ fontSize: 17 }}>{t('appName')}</strong>
-        </div>
-        {isHn ? <HnWorkspaceSidebar onNavigate={() => setDrawerOpen(false)} /> : <WorkspaceSidebar onNavigate={() => setDrawerOpen(false)} />}
-        <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--c-border)' }}>
-          <UserPanel />
-        </div>
+        {compact ? (
+          <CompactSidebar drawer collapsed={false} onToggle={() => undefined} onSearch={() => { setDrawerOpen(false); setPaletteOpen(true) }} width={NAV_W_DEFAULT} onWidth={() => undefined} onNavigate={() => setDrawerOpen(false)} />
+        ) : (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+              <div className="rail-logo" style={{ margin: 0 }} aria-hidden><img src={logoMark} alt="" /></div>
+              <strong style={{ fontSize: 17 }}>{t('appName')}</strong>
+            </div>
+            {isHn ? <HnWorkspaceSidebar onNavigate={() => setDrawerOpen(false)} /> : <WorkspaceSidebar onNavigate={() => setDrawerOpen(false)} />}
+            <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--c-border)' }}>
+              <UserPanel />
+            </div>
+          </>
+        )}
       </Drawer>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { ColumnsType, ColumnType } from 'antd/es/table'
 import { withColumnFilters } from './ColumnFilter'
 import { DATA_TEXT_FIELDS, trData, useDataDictVersion } from '../utils/dataText'
+import { useIsMobile } from '../hooks/useIsMobile'
+import { MobileCardList } from './MobileCardList'
 
 /** Gắn bộ lọc kiểu Excel cho mảng cột; bỏ qua khi tắt. Bảng phân trang phía máy chủ (pagination.total) vẫn được gắn nhưng chỉ lọc trong trang đang hiển thị (bộ lọc có ghi chú). */
 function useAutoColumnFilters<T extends object>(columns: TableProps<T>['columns'], dataSource: TableProps<T>['dataSource'], pagination: TableProps<T>['pagination'], enabled: boolean) {
@@ -35,6 +37,8 @@ type Props<T> = TableProps<T> & {
   columnFilters?: boolean
   /** Đổi giá trị này (vd. khi bấm "Xem" truy vấn mới) thì bỏ hết bộ lọc ở tiêu đề cột, để bộ lọc của lần trước không ẩn mất dữ liệu mới. */
   filterResetKey?: string
+  /** Trên điện thoại (≤767px) hiện danh sách thẻ thay vì bảng kéo ngang. Mặc định bật; tắt bằng false cho bảng có dòng tổng / quá dày. */
+  mobileCards?: boolean
 }
 
 /**
@@ -42,8 +46,9 @@ type Props<T> = TableProps<T> & {
  * dòng được tô khi rê chuột/chọn, chân bảng có tổng số dòng và phân trang. Mọi danh sách dùng component này để đồng bộ.
  * Kiểu hiển thị nằm ở khối ".data-table" trong index.css.
  */
-export function DataTable<T extends object>({ toolbar, pagination, className, columnFilters = true, columns, filterResetKey, locale, onChange, ...rest }: Props<T>) {
+export function DataTable<T extends object>({ toolbar, pagination, className, columnFilters = true, columns, filterResetKey, locale, onChange, mobileCards = true, ...rest }: Props<T>) {
   const { t } = useTranslation()
+  const mobile = useIsMobile()
   const cols = useAutoColumnFilters<T>(columns, rest.dataSource, pagination, columnFilters)
   // Bộ lọc cột của antd giữ trạng thái riêng: dựng lại bảng (đổi key) là xoá hết.
   // Bộ lọc cột ẩn hết các dòng đang có thì báo rõ kèm nút bỏ lọc, thay vì chỉ hiện "Trống".
@@ -53,9 +58,19 @@ export function DataTable<T extends object>({ toolbar, pagination, className, co
   if (lastKey !== filterResetKey) { setLastKey(filterResetKey); setGen((g) => g + 1); setFiltering(false) }
   const clearFilters = () => { setGen((g) => g + 1); setFiltering(false) }
   const hiddenByFilter = filtering && (rest.dataSource?.length ?? 0) > 0
+  // Lần tải đầu (chưa có dòng nào): khung chờ đúng hình bảng thay vì bảng trống kèm vòng xoay
+  const firstLoad = !!rest.loading && (rest.dataSource?.length ?? 0) === 0
   return (
     <div className="data-table">
       {toolbar && <div className="dt-toolbar">{toolbar}</div>}
+      {firstLoad && !mobile ? (
+        <div className="dt-skel" role="status" aria-busy="true" aria-label={t('common.loading', { defaultValue: '...' })}>
+          <span className="dt-skel-head" />
+          {Array.from({ length: 7 }, (_, i) => <span key={i} className="dt-skel-row" style={{ animationDelay: `${i * 60}ms` }} />)}
+        </div>
+      ) : mobile && mobileCards ? (
+        <MobileCardList<T> columns={columns} data={rest.dataSource ?? []} props={{ ...rest, pagination, onChange } as never} loading={!!rest.loading} emptyText={(locale?.emptyText as never) ?? undefined} />
+      ) : (
       <Table<T>
         size="middle"
         scroll={{ x: 'max-content' }}
@@ -75,6 +90,7 @@ export function DataTable<T extends object>({ toolbar, pagination, className, co
           onChange?.(p, filters, sorter, extra)
         }}
       />
+      )}
     </div>
   )
 }

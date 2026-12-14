@@ -2,7 +2,7 @@
 
 export interface HySupportPerson { id: number; employeeId: string; fullName: string | null; department: string | null; shift: string | null; registerType: string | null; startDate: string | null; endDate: string | null; position: string | null; note: string | null }
 export interface HySupportDay { date: string; scans: number; manual: boolean }
-export interface HySupportExtra { id: number; employeeId: string; fullName: string | null; department: string | null; date: string; reason: string; createdBy: string | null; createdAt: string; status: 'pending' | 'approved' | 'rejected'; decidedBy: string | null; decidedAt: string | null; rejectReason: string | null; step: number; approverIds: string[]; approverNames: string[] }
+export interface HySupportExtra { id: number; employeeId: string; fullName: string | null; department: string | null; date: string; reason: string; createdBy: string | null; createdAt: string; status: 'draft' | 'pending' | 'approved' | 'rejected'; decidedBy: string | null; decidedAt: string | null; rejectReason: string | null; step: number; approverIds: string[]; approverNames: string[] }
 export interface HySupportExtraResult { added: number; duplicate: number; notFound: string[] }
 export interface HySupportRow { employeeId: string; fullName: string | null; department: string | null; registerType: string | null; sessions: number; days: HySupportDay[] }
 export interface HySupportStats { month: string; from: string; to: string; people: number; went: number; totalSessions: number; rows: HySupportRow[] }

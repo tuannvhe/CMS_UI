@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Button, Card, Checkbox, Col, DatePicker, Empty, Input, Popconfirm, Row, Select, Space, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -158,6 +158,31 @@ export default function RegisterTab({ kind }: { kind: RequestKind }) {
     setDepartment(v); setChecked([]); setApOne(undefined); setApTwo(undefined); setApThree(undefined); setFilter('')
   }
   const onShift = (v: string) => { setShift(v); setTimeA(undefined); setTimeB(undefined) }
+
+  // Mở từ "Gợi ý đơn" (suggest=1): điền sẵn ca (theo gợi ý Ngày / Đêm), giờ gợi ý từ lượt quét và lý do tăng ca. Người dùng chỉnh rồi tự thêm / gửi; không tự gửi.
+  const suggested = params.get('suggest') === '1'
+  const sgShift = params.get('shiftHint') ?? ''
+  const sgA = params.get('timeA') ?? ''
+  const sgB = params.get('timeB') ?? ''
+  const sgDone = useRef({ shift: false, times: false, reason: false })
+  useEffect(() => {
+    if (!suggested || sgDone.current.shift || !shifts.data?.length) return
+    sgDone.current.shift = true
+    const want = foldText(sgShift).includes('dem') ? 'dem' : 'ngay'
+    const hit = shifts.data.find((s) => foldText(s.label).includes(want))
+    if (hit) onShift(hit.value)
+  }, [suggested, shifts.data, sgShift])
+  useEffect(() => {
+    if (!suggested || sgDone.current.times || !shift || !times.data) return
+    sgDone.current.times = true
+    if (sgA && times.data.start.includes(sgA)) setTimeA(sgA)
+    if (sgB && times.data.end.includes(sgB)) setTimeB(sgB)
+  }, [suggested, shift, times.data, sgA, sgB])
+  useEffect(() => {
+    if (!suggested || sgDone.current.reason || kind !== 'overtime') return
+    sgDone.current.reason = true
+    setReasonText(t('rsg.otReason'))
+  }, [suggested, kind, t])
 
   const timeOptions = (list?: string[]) => (list ?? []).map((x) => ({ value: x, label: x }))
   const labelA = kind === 'finger' ? t('req.timeIn') : t('req.otFrom')

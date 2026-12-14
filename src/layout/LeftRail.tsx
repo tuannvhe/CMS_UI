@@ -4,6 +4,7 @@ import { useQaDots } from '../hooks/useQaDots'
 import { usePendingApprovals } from '../hooks/usePendingApprovals'
 import { usePendingEvaluations } from '../hooks/usePendingEvaluations'
 import { ForgotPunchReminder } from '../components/ForgotPunchReminder'
+import { ClosingAlertPopup } from '../components/ClosingAlertPopup'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { WORKSPACES, canSee, useCurrentNav } from '../config/navigation'
@@ -66,7 +67,7 @@ export function LeftRail({ flyout }: { flyout?: boolean }) {
       <div className="rail-logo" aria-hidden><img src={logoMark} alt="" /></div>
 
       {nav('home')}
-      <ForgotPunchReminder />
+      <><ForgotPunchReminder /><ClosingAlertPopup /></>
 
       <div className="rail-sep" />
       {(['attendance', 'payroll', 'forms', 'requests', 'evaluation', 'recruit', 'meeting', 'kpi', 'customs', 'security', 'org', 'system', 'other'] as const).map((k) => (vis(k) ? nav(k) : null))}

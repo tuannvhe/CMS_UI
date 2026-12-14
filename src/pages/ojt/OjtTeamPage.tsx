@@ -284,16 +284,16 @@ export function OjtOverview({ manage = false, onDetail }: { manage?: boolean; on
           columns={[
             { title: t('ojt.employee'), render: (_: unknown, r) => (
               <div className="ojt-cell-person"><OjtAvatar name={r.plan.employeeName} src={photos[r.plan.employeeId]} size={38} /><div className="ojt-cell-name"><b>{r.plan.employeeName}</b><span>{r.plan.employeeId}{r.plan.department ? ` · ${r.plan.department}` : ''}</span></div></div>) },
-            { title: t('ojt.mentor'), render: (_: unknown, r) => {
+            { title: t('ojt.mentor'), filters: [{ text: t('ojt.fHasMentor'), value: 'has' }, { text: t('ojt.noMentor'), value: 'none' }], onFilter: (v, r) => ((rowMentors(r).length > 0) === (v === 'has')), render: (_: unknown, r) => {
               const ms = rowMentors(r)
               return ms.length
                 ? <div className="ojt-cell-person">{ms.slice(0, 2).map((m) => <OjtAvatar key={m.id} name={m.name} src={photos[m.id]} size={26} />)}<span className="ojt-cell-mentor">{ms[0].name}{ms.length > 1 ? ` +${ms.length - 1}` : ''}</span></div>
                 : <Tag color="orange">{t('ojt.noMentor')}</Tag>
             } },
-            { title: t('ojt.colProgress'), width: 210, render: (_: unknown, r) => (
+            { title: t('ojt.colProgress'), width: 210, filters: [{ text: t('ojt.fWrittenNone'), value: 'none' }, { text: t('ojt.fWrittenPart'), value: 'part' }, { text: t('ojt.fWrittenFull'), value: 'full' }], onFilter: (v, r) => (v === 'none' ? r.plan.written === 0 : v === 'part' ? r.plan.written < r.due : r.due > 0 && r.plan.written >= r.due), render: (_: unknown, r) => (
               <div className="ojt-cell-progress"><div className="ojt-cp-top"><b>{r.plan.written}/{r.due}</b><span>{dayjs(r.plan.startDate).format('DD/MM/YY')} → {dayjs(r.plan.endDate).format('DD/MM/YY')}</span></div>
                 <Progress percent={r.due ? Math.round((r.plan.written / r.due) * 100) : 0} size="small" showInfo={false} strokeColor="var(--c-primary)" /></div>) },
-            { title: t('ojt.colAttention'), render: (_: unknown, r) => (
+            { title: t('ojt.colAttention'), filters: [{ text: t('ojt.fAttnStreak'), value: 'streak' }, { text: t('ojt.fAttnUncommented'), value: 'unc' }, { text: t('ojt.fAttnOwed'), value: 'owed' }, { text: t('ojt.fAttnVi'), value: 'vi' }, { text: t('ojt.fAttnNone'), value: 'none' }], onFilter: (v, r) => (v === 'streak' ? r.streak > 0 : v === 'unc' ? r.uncommented > 0 : v === 'owed' ? (r.weeksOwed ?? 0) > 0 : v === 'vi' ? (r.viDays ?? 0) > 0 : r.streak === 0 && r.uncommented === 0 && !r.weeksOwed && !r.viDays), render: (_: unknown, r) => (
               <div className="ojt-flags">
                 {r.streak > 0 && <Tag color={r.streak >= 2 ? 'red' : 'orange'}>{t('ojt.flagStreak', { n: r.streak })}</Tag>}
                 {r.uncommented > 0 && <Tag color="orange">{t('ojt.flagUncommented', { n: r.uncommented })}</Tag>}
@@ -302,8 +302,8 @@ export function OjtOverview({ manage = false, onDetail }: { manage?: boolean; on
                 {r.streak === 0 && r.uncommented === 0 && !r.weeksOwed && !r.viDays && <span className="ojt-muted">—</span>}
               </div>) },
             { title: t('ojt.colScore'), align: 'center' as const, width: 96, render: (_: unknown, r) => (r.lastAvg != null ? <span className="ojt-score-pill">{r.lastAvg.toFixed(1)}</span> : '—') },
-            { title: t('ojt.colConclusion'), render: (_: unknown, r) => (r.final ? <ConclusionTag value={r.final} /> : r.proposal ? <span><Tag>{t('ojt.proposalShort')}</Tag><ConclusionTag value={r.proposal} /></span> : '—') },
-            { title: t('ojt.statusLabel'), render: (_: unknown, r) => <OjtStatusTag status={r.plan.status} /> },
+            { title: t('ojt.colConclusion'), filters: [{ text: t('ojt.fConclNone'), value: 'none' }, { text: t('ojt.fConclProposed'), value: 'proposed' }, { text: t('ojt.concl.pass'), value: 'pass' }, { text: t('ojt.concl.extend'), value: 'extend' }, { text: t('ojt.concl.fail'), value: 'fail' }], onFilter: (v, r) => (v === 'none' ? !r.final && !r.proposal : v === 'proposed' ? !!r.proposal && !r.final : r.final === v), render: (_: unknown, r) => (r.final ? <ConclusionTag value={r.final} /> : r.proposal ? <span><Tag>{t('ojt.proposalShort')}</Tag><ConclusionTag value={r.proposal} /></span> : '—') },
+            { title: t('ojt.statusLabel'), filters: (['pending', 'active', 'done', 'cancelled'] as const).map((x) => ({ text: t(`ojt.status.${x}`), value: x })), onFilter: (v, r) => r.plan.status === v, render: (_: unknown, r) => <OjtStatusTag status={r.plan.status} /> },
             ...(manage ? [{ title: '', render: (_: unknown, r: OjtRow) => r.plan.status !== 'cancelled' && r.plan.status !== 'done' && (
               <span onClick={(e) => e.stopPropagation()}><Popconfirm title={t('ojt.cancelAsk')} onConfirm={() => cancel.mutate(r.plan.id)}><Button size="small" danger>{t('ojt.cancelPlan')}</Button></Popconfirm></span>) }] : []),
           ]} />

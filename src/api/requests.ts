@@ -128,6 +128,7 @@ export const leave = {
   balance: (employeeIds?: string[]) =>
     get<LeaveBalance[]>('leave/balance', { employeeIds: employeeIds && employeeIds.length ? employeeIds.join(',') : undefined }),
   reasons: () => get<Option[]>('lookups/leave-reasons'),
+  days: (from: string, to: string) => get<{ days: number; offDays: string[] }>('leave/days', { from, to }),
   drafts: () => get<LeaveDraftRow[]>('leave/drafts'),
   create: (form: LeaveForm) => post<CreateResult>('leave/drafts', form),
   draft: (id: number) => get<DraftForm>(`leave/drafts/${id}`),
@@ -138,3 +139,9 @@ export const leave = {
     get<LeaveSubmittedRow[]>('leave/submitted', { from, to, scope, sender: sender || undefined }),
   cancel: (ids: number[]) => post<{ cancelled: number; skipped: number }>('cancel/leave', { ids }),
 }
+
+/** Gợi ý đơn soạn sẵn cho Staff trở lên (chỉ đọc; người dùng tự mở đơn, chỉnh và gửi). */
+export type SuggestReason = 'missing_in' | 'missing_out' | 'missing_both' | 'absent' | 'ot_weekday' | 'ot_rest_day'
+export interface RequestSuggestion { kind: WindowKind; date: string; from: string | null; to: string | null; reason: SuggestReason; shift: string | null }
+export interface RequestSuggestResult { eligible: boolean; items: RequestSuggestion[]; locked: number }
+export const requestSuggestions = () => api.get<RequestSuggestResult>('/requests/suggestions').then((r) => r.data)

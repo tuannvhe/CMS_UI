@@ -2,6 +2,7 @@
 export const REC_GRID_BUNDLES = {
   vi: {
     rg: {
+      hr: { tag: 'Nhân sự' }, sal: { col: 'Lương hiện tại / mong muốn', show: 'Bấm để xem lương của tất cả ứng viên đang hiện', hide: 'Bấm để ẩn lương', hidden: 'Đã ẩn', cur: 'Hiện tại', exp: 'Mong muốn', none: '—', loading: 'Đang tải…', err: 'Không tải được lương' }, 
       cvDownload: 'Tải CV', clickEdit: 'Bấm để sửa', edit: 'Sửa trong bảng', editHint: 'Sửa trực tiếp các ô trên bảng (nhiều hồ sơ, nhiều trang), xong bấm Lưu một lần.',
       editing: 'Đang sửa trong bảng', dirty: 'Đã sửa {{n}} hồ sơ', none: 'Chưa sửa ô nào',
       save: 'Lưu ({{n}})', cancel: 'Thoát sửa', discardAsk: 'Bỏ {{n}} hồ sơ đã sửa nhưng chưa lưu?', discard: 'Bỏ thay đổi',
@@ -22,6 +23,7 @@ export const REC_GRID_BUNDLES = {
   },
   en: {
     rg: {
+      hr: { tag: 'HR' }, sal: { col: 'Current / expected salary', show: 'Click to show salary of all listed candidates', hide: 'Click to hide salary', hidden: 'Hidden', cur: 'Current', exp: 'Expected', none: '—', loading: 'Loading…', err: 'Could not load salary' }, 
       cvDownload: 'Download CV', clickEdit: 'Click to edit', edit: 'Edit in table', editHint: 'Edit cells directly in the table (many rows, many pages), then press Save once.',
       editing: 'Editing in table', dirty: '{{n}} application(s) changed', none: 'No changes yet',
       save: 'Save ({{n}})', cancel: 'Stop editing', discardAsk: 'Discard {{n}} unsaved application change(s)?', discard: 'Discard',
@@ -42,6 +44,7 @@ export const REC_GRID_BUNDLES = {
   },
   ko: {
     rg: {
+      hr: { tag: '인사팀' }, sal: { col: '현재 / 희망 급여', show: '클릭하여 표시된 모든 지원자의 급여 보기', hide: '클릭하여 급여 숨기기', hidden: '숨김', cur: '현재', exp: '희망', none: '—', loading: '불러오는 중…', err: '급여를 불러오지 못했습니다' }, 
       cvDownload: 'CV 다운로드', clickEdit: '클릭하여 수정', edit: '표에서 수정', editHint: '표에서 바로 수정(여러 행, 여러 페이지)한 뒤 저장을 한 번 누르세요.',
       editing: '표에서 수정 중', dirty: '{{n}}건 수정됨', none: '수정한 항목 없음',
       save: '저장 ({{n}})', cancel: '수정 종료', discardAsk: '저장하지 않은 {{n}}건의 변경을 버릴까요?', discard: '변경 취소',

@@ -3,7 +3,7 @@ import { Button, Modal } from 'antd'
 import { FieldTimeOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { getForgotReminder, type ForgotReminder as Reminder } from '../api/attendance'
+import { getClosingAlertMine, getForgotReminder, type ForgotReminder as Reminder } from '../api/attendance'
 import { useAuth } from '../auth/AuthContext'
 
 // Đã kiểm tra / nhắc trong ngày cho tài khoản này chưa (lưu trên trình duyệt; không đọc được bộ nhớ thì nhớ tạm trong phiên).
@@ -36,7 +36,12 @@ export function ForgotPunchReminder() {
     if (!uid || !hasEmployee) return
     const k = keyOf(uid)
     if (!claim(k)) return
-    getForgotReminder().then((r) => {
+    getForgotReminder().then(async (r) => {
+      // Công nhân (OP) trong thời gian chốt công: bảng chốt công đã gộp quên vân tay / nghỉ / tăng ca vào một thông báo, không hiện thêm bảng quên vân tay riêng
+      if (r.isWorker && r.days.length > 0) {
+        const c = await getClosingAlertMine().catch(() => null)
+        if (c?.active) r = { ...r, days: [] }
+      }
       const evals = r.evaluations ?? []
       if (r.days.length > 0 || evals.length > 0) { setData({ ...r, evaluations: evals }) }
     }).catch(() => release(k))   // lỗi mạng: lần mở sau thử lại

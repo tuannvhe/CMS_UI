@@ -37,6 +37,7 @@ export default function AnnualLeavePage() {
     <div className="stat-tile" style={{ ['--tile' as string]: color }}>
       <div className="st-label">{label}</div>
       <div className="st-value">{dayText(value)}<span className="st-unit">{unit}</span></div>
+      <div style={{ fontSize: 12, opacity: 0.7 }}>{value * 8} {t('al.hoursUnit')}</div>
     </div>
   )
 
@@ -94,6 +95,7 @@ export default function AnnualLeavePage() {
                   <button type="button" className={`al-month${d > 0 ? ' used' : ''}`} onClick={() => setMonth(i + 1)}>
                     <span className="al-m-name">{t('al.month', { n: i + 1 })}</span>
                     <span className="al-m-val">{d > 0 ? dayText(d) : '-'}</span>
+                    {d > 0 && <span style={{ fontSize: 11, opacity: 0.7 }}>{d * 8} {t('al.hoursUnit')}</span>}
                   </button>
                 </Tooltip>
               ))}

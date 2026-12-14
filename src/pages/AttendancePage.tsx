@@ -10,10 +10,13 @@ import { PageBanner } from '../components/PageBanner'
 import { UserAvatar } from '../components/UserAvatar'
 import { fmtDate } from '../utils/format'
 import { trServer } from '../utils/serverText'
+import { useIsMobile } from '../hooks/useIsMobile'
+import { AttendanceCards } from './attendanceCards'
 import { DayToggle, detailColumns, formsExpandable, rowClass, totalsRow } from './attendanceColumns'
 
 export default function AttendancePage() {
   const { t } = useTranslation()
+  const mobile = useIsMobile()
   const [openKeys, setOpenKeys] = useState<React.Key[]>([])
   const dayKey = (r: AttendanceDay) => r.date
   const { user } = useAuth()
@@ -56,6 +59,24 @@ export default function AttendancePage() {
 
       {apiError && <Alert type="warning" showIcon title={apiError} style={{ marginBottom: 16 }} />}
 
+      {mobile ? (
+        <>
+          <div style={{ marginBottom: 10 }}><Space wrap>
+              <DatePicker.RangePicker
+                allowClear={false}
+                format="DD/MM/YYYY"
+                value={range}
+                onChange={(v) => v?.[0] && v?.[1] && setRange([v[0], v[1]])}
+                presets={[
+                  { label: t('att.thisMonth'), value: [dayjs().startOf('month'), dayjs()] },
+                  { label: t('att.lastMonth'), value: [dayjs().subtract(1, 'month').startOf('month'), dayjs().subtract(1, 'month').endOf('month')] },
+                ]}
+              />
+              <Button type="primary" disabled={!user?.employeeId} onClick={() => { setErrMsg(''); setApplied(range) }}>{t('att.query')}</Button>
+            </Space></div>
+          <AttendanceCards rows={q.data?.rows ?? []} sums={q.data ? sumColumns(q.data.rows) : undefined} loading={q.isFetching} t={t} />
+        </>
+      ) : (
       <div className="att-table">
         <DataTable<AttendanceDay>
           rowKey={(r) => r.date}
@@ -86,6 +107,7 @@ export default function AttendancePage() {
           }
         />
       </div>
+      )}
     </div>
   )
 }

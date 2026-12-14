@@ -5,7 +5,7 @@ import { DeleteOutlined, CalendarOutlined, CheckCircleOutlined, DownloadOutlined
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
-import { CV_ACCEPT, defaultDueAt, dueText, DUE_AT_FORMAT, cvOriginalUrl, exportRankingUrl, importTemplateUrl, recruit, type FinalResult, type ImportResult, averageOfPanel, RECRUIT_FACTORIES, RECRUIT_FILTERS, STATUS_TONE, type RecruitApplication, waitsRound2, isRound2Wait, type RecruitDetail, type RecruitInterview, type RecruitLevel } from '../../api/recruit'
+import { CV_ACCEPT, defaultDueAt, dueText, DUE_AT_FORMAT, cvOriginalUrl, exportRankingUrl, importTemplateUrl, recruit, type FinalResult, type ImportResult, averageOfPanel, panelWithoutHrDup, RECRUIT_FACTORIES, RECRUIT_FILTERS, STATUS_TONE, type RecruitApplication, waitsRound2, isRound2Wait, type RecruitDetail, type RecruitInterview, type RecruitLevel } from '../../api/recruit'
 import { adminError } from '../../api/userAdmin'
 import { AppModal } from '../../components/AppModal'
 import { DataTable } from '../../components/DataTable'
@@ -14,6 +14,7 @@ import { SqlNotReady } from '../../components/SqlNotReady'
 import { useAuth } from '../../auth/AuthContext'
 import { useToast } from '../../hooks/useToast'
 import { printEvaluation } from './RecruitPrint'
+import { HrReviewCard, HrNoteLines } from './RecruitHrReview'
 import { bumpPhoto, CandidatePhoto, CvPane, evalUntil, EditEvaluationButton, ExtendEvalButton, isRecruitLead, isResultEditor, resTone, ScoreAverageBox, PanelScoreList, ScoreLine, ScoreSummary, ScoreTag, UnlockButton } from './RecruitCommon'
 import { RecruitBulkModal } from './RecruitBulkModal'
 import { PhotoPasteButton } from './RecruitPhotoPaste'
@@ -130,6 +131,11 @@ export default function RecruitPage() {
     mutationFn: (v: CreateValues) => recruit.create({ ...v, file: file ?? undefined }),
     onSuccess: (r) => { msg.success(t('rec.created')); setCreating(false); form.resetFields(); setFile(null); setOpenId(r.id); refresh() }, onError,
   })
+  const setRestricted = useMutation({
+    mutationFn: (v: boolean) => recruit.setRestricted(openId!, v),
+    onSuccess: (_, v) => { msg.success(t(v ? 'rec.restrictedOn' : 'rec.restrictedOff')); refresh() },
+    onError: () => msg.error(t('rec.restrictedErr')),
+  })
   const importOp = useMutation({ mutationFn: (f: File) => recruit.importOp(f), onSuccess: (r) => { setImportRes(r); setImportFile(null); refresh() }, onError })
   const replace = useMutation({ mutationFn: (f: File) => recruit.replaceCv(openId!, f), onSuccess: done(t('rec.cvSaved')), onError })
   const send = useMutation({
@@ -163,6 +169,7 @@ export default function RecruitPage() {
   })
   const rebuild = useMutation({ mutationFn: () => recruit.rebuildPreview(openId!), onSuccess: (ok) => { if (ok) msg.success(t('rec.previewOk')); else msg.error(t('rec.previewFail')); refresh() }, onError })
   const addPeople = useMutation({ mutationFn: () => recruit.addInterviewers(addingTo!, addIds), onSuccess: () => { setAddingTo(null); setAddIds([]); setAddQ(''); done(t('rec.peopleAdded'))() }, onError })
+  const removePerson = useMutation({ mutationFn: (v: { id: number; userId: string }) => recruit.removeInterviewer(v.id, v.userId), onSuccess: done(t('rec.personRemoved')), onError })
   const closeIv = useMutation({ mutationFn: (v: { id: number; kind: 'cancel' | 'no_show' | 'close' }) => recruit.closeInterview(v.id, v.kind), onSuccess: done(t('usr.saved')), onError })
   const finalize = useMutation({
     mutationFn: () => recruit.finalize(openId!, finalizing!, finalNote.trim() || undefined),
@@ -262,7 +269,8 @@ export default function RecruitPage() {
   const txt = (v?: string | null) => (v ? <span style={{ whiteSpace: 'pre-wrap' }}>{v}</span> : <span className="cell-muted">—</span>)
   const ymd = (v?: string | null) => (v ? <span>{dayjs(v).format('DD/MM/YYYY')}</span> : <span className="cell-muted">—</span>)
   const columns: ColumnsType<RecruitApplication> = [
-    { title: t('rec.fullName'), key: 'name', width: 250, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'name'), render: (_: unknown, r) => g.open(r.id, 'name') ? <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{r.hasFile && <CandidatePhoto id={r.id} name={r.fullName} height={56} />}<div style={{ flex: 1, display: 'grid', gap: 4 }}><GridCell g={g} app={r} field="fullName" /><GridCell g={g} app={r} field="phone" placeholder={t('rg.phone')} /></div></div> : <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>{r.hasFile && <CandidatePhoto id={r.id} name={r.fullName} height={56} />}<span><b>{r.fullName}</b>{r.restricted && <Tag color="red" style={{ marginLeft: 6 }}>{t('rec.restricted')}</Tag>}{dups.get(r.id) && <Tag color="orange" style={{ marginLeft: 6, cursor: 'pointer' }} title={t('rec.dup.tagHint', { ids: dups.get(r.id)!.ids.map((i) => '#' + i).join(', ') })} onClick={() => setFilter((f) => ({ ...f, dupOnly: true }))}>{t('rec.dup.tag', { reasons: dups.get(r.id)!.reasons.map((x) => t(`rec.dup.r.${x}`)).join(' / ') })}</Tag>}<div className="cell-muted">{r.phone ?? ''}</div></span></div> },
+    { title: t('rec.photoCol'), key: 'photo', width: 76, fixed: 'left' as const, render: (_: unknown, r) => r.hasFile ? <CandidatePhoto id={r.id} name={r.fullName} height={56} /> : null },
+    { title: t('rec.fullName'), key: 'name', width: 250, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'name'), render: (_: unknown, r) => g.open(r.id, 'name') ? <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><div style={{ flex: 1, display: 'grid', gap: 4 }}><GridCell g={g} app={r} field="fullName" /><GridCell g={g} app={r} field="phone" placeholder={t('rg.phone')} /></div></div> : <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span><b>{r.fullName}</b>{r.restricted && <Tag color="red" style={{ marginLeft: 6 }}>{t('rec.restricted')}</Tag>}{dups.get(r.id) && <Tag color="orange" style={{ marginLeft: 6, cursor: 'pointer' }} title={t('rec.dup.tagHint', { ids: dups.get(r.id)!.ids.map((i) => '#' + i).join(', ') })} onClick={() => setFilter((f) => ({ ...f, dupOnly: true }))}>{t('rec.dup.tag', { reasons: dups.get(r.id)!.reasons.map((x) => t(`rec.dup.r.${x}`)).join(' / ') })}</Tag>}<div className="cell-muted">{r.phone ?? ''}</div></span></div> },
     { title: t('rec.position'), key: 'pos', width: 240, onCell: (r: RecruitApplication) => g.cellProps(r.id, 'pos'), render: (_: unknown, r) => g.open(r.id, 'pos') ? <div style={{ display: 'grid', gap: 4 }}><GridCell g={g} app={r} field="position" placeholder={t('rg.position')} /><GridCell g={g} app={r} field="department" kind="select" options={deptOpts} placeholder={t('rg.department')} /><GridCell g={g} app={r} field="factory" kind="select" options={facOpts} placeholder={t('rg.factory')} /></div> : <span><b className="rec-pos">{trData(r.position)}</b><div className="cell-muted">{[r.department, r.factory].filter(Boolean).join(' · ')}</div></span> },
     { title: t('rec.level'), dataIndex: 'level', width: 100, render: (v: RecruitLevel) => <Tag color={v === 'op' ? 'blue' : 'purple'} title={t(`rec.lv.${v}`)}>{v === 'op' ? 'OP' : 'Staff+'}</Tag> },
     ...(cvFacts ? [
@@ -344,12 +352,12 @@ export default function RecruitPage() {
                     <Button type="primary" icon={<SendOutlined />} disabled={!pickedApps.some(canBatchSend)} onClick={() => setBatch('send')}>{t('rec.batch.send', { n: pickedApps.filter(canBatchSend).length })}</Button>
                     <Button type="primary" icon={<CalendarOutlined />} disabled={!pickedApps.some(canBatchSchedule)} onClick={() => setBatch('schedule')}>{t('rec.batch.schedule', { n: pickedApps.filter(canBatchSchedule).length })}</Button>
                     <Button icon={<UserAddOutlined />} disabled={!pickedApps.some(canBatchAddPeople)} onClick={() => setBatch('people')}>{t('rec.batch.addPeople', { n: pickedApps.filter(canBatchAddPeople).length })}</Button>
-                    <MailBulkButton apps={pickedApps} onDone={refresh} />
+                    <MailBulkButton apps={pickedApps} onDone={() => { setPicked([]); refresh() }} />
                     <Popconfirm title={t('rec.del.title')} description={t('rec.del.warn')} okText={t('rec.del.ok')} okButtonProps={{ danger: true }} disabled={!pickedApps.some((r) => r.status === 'new')} onConfirm={() => delMany.mutate(pickedApps.filter((r) => r.status === 'new').map((r) => r.id))}>
                       <Button danger icon={<DeleteOutlined />} loading={delMany.isPending} disabled={!pickedApps.some((r) => r.status === 'new')}>{t('rec.del.picked', { n: pickedApps.filter((r) => r.status === 'new').length })}</Button>
                     </Popconfirm>
                     {pickedApps.some((r) => r.status !== 'new') && <span className="cell-muted">{t('rec.del.skipNote', { n: pickedApps.filter((r) => r.status !== 'new').length })}</span>}
-                    {cvFacts && <RereadPickedButton ids={pickedApps.filter((r) => r.hasFile && r.factsSource !== 'hr').map((r) => r.id)} skipped={pickedApps.filter((r) => !r.hasFile || r.factsSource === 'hr').length} />}
+                    {cvFacts && <RereadPickedButton ids={pickedApps.filter((r) => r.hasFile && r.factsSource !== 'hr').map((r) => r.id)} skipped={pickedApps.filter((r) => !r.hasFile || r.factsSource === 'hr').length} onDone={() => setPicked([])} />}
                     {batchesOn && <MoveToBatchButton ids={pickedApps.map((r) => r.id)} batches={batchList} onDone={() => setPicked([])} />}
                     <RecruitExportMenu summary={false} scope={{
                       from: pickedApps.reduce((m, r) => (r.createdAt < m ? r.createdAt : m), pickedApps[0].createdAt).slice(0, 10),
@@ -413,7 +421,10 @@ export default function RecruitPage() {
       </AppModal>
 
       <AppModal open={openId !== null} onClose={() => setOpenId(null)} size="full" footer={null} icon={<SolutionOutlined />}
-        title={app ? <span className="rec-title">{app.fullName}{chip(app.status)}{app.restricted && <Tag color="red">{t('rec.restricted')}</Tag>}</span> : ''} subtitle={app ? [app.position, app.department, app.factory].filter(Boolean).join(' · ') : undefined}>
+        title={app ? <span className="rec-title">{app.fullName}{chip(app.status)}{app.restricted && <Tag color="red">{t('rec.restricted')}</Tag>}
+          <Popconfirm title={t(app.restricted ? 'rec.restrictedOffAsk' : 'rec.restrictedOnAsk')} okText={t('req.submit') === '' ? 'OK' : 'OK'} cancelText={t('req.cancel')} onConfirm={() => setRestricted.mutate(!app.restricted)}>
+            <Button size="small" type="link" loading={setRestricted.isPending}>{t(app.restricted ? 'rec.restrictedOffBtn' : 'rec.restrictedOnBtn')}</Button>
+          </Popconfirm></span> : ''} subtitle={app ? [app.position, app.department, app.factory].filter(Boolean).join(' · ') : undefined}>
         {app && d ? (
           <div className="rec-detail">
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -499,12 +510,13 @@ export default function RecruitPage() {
                         {r.status === 'planned' && !closed(app) && r.panel.some((p) => !p.result) && Date.now() >= evalUntil(r, d.events).getTime() && <Tag color="orange">{t('rec.el.expired')}</Tag>}
                       </span>
                     </div>
-                    {r.panel.map((p) => (
+                    {panelWithoutHrDup(r.panel, r.hrReviews).map((p) => (
                       <div key={p.id} className="rec-panel-row">
                         <div className="rec-panel-who">
                           <span>{p.interviewerName ?? p.interviewerId}</span>
                           {p.result ? <Tag color={resTone(p.result)}>{t(`rec.res.${p.result}`)}</Tag> : r.status === 'planned' && !closed(app) ? <Tag>{t('rec.waiting')}</Tag> : <Tag>{t('rec.ivx.noScore')}</Tag>}
                           {p.scores && <ScoreTag scores={p.scores} />}
+                          {!p.result && r.status === 'planned' && !closed(app) && r.panel.length > 1 && <Popconfirm title={t('rec.removePersonAsk', { name: p.interviewerName ?? p.interviewerId })} description={t('rec.removePersonHint')} onConfirm={() => removePerson.mutate({ id: r.id, userId: p.interviewerId })}><Button size="small" type="link" danger>{t('rec.removePerson')}</Button></Popconfirm>}
                           {p.result && editor && !['screen_fail', 'withdrawn'].includes(app.status) && ['planned', 'done'].includes(r.status) && <EditEvaluationButton interviewId={r.id} member={p} final={closed(app)} />}
                           {p.result && lead && !closed(app) && r.status !== 'cancelled' && r.status !== 'no_show' && <UnlockButton interviewId={r.id} interviewerId={p.interviewerId} name={p.interviewerName ?? p.interviewerId} />}
                         </div>
@@ -513,7 +525,15 @@ export default function RecruitPage() {
                         {p.result && <InkImages interviewId={r.id} interviewerId={p.interviewerId} />}
                       </div>
                     ))}
-                    {(() => { const avg = averageOfPanel(r.panel); return avg ? <div style={{ padding: '0 14px 10px' }}><ScoreAverageBox avg={avg} /></div> : null })()}
+                    {(r.hrReviews ?? []).filter((h) => h.scores || h.note).map((h) => (
+                      <div key={h.userId} className="rec-panel-row">
+                        <div className="rec-panel-who"><span>{h.name ?? h.userId}</span><Tag color="purple">{t('rg.hr.tag')}</Tag>{h.scores && <ScoreTag scores={h.scores} />}</div>
+                        {h.scores && <ScoreLine scores={h.scores} />}
+                        {h.note && <div className="rec-panel-note"><HrNoteLines note={h.note} /></div>}
+                      </div>
+                    ))}
+                    {r.status !== 'cancelled' && <HrReviewCard bare interviewId={r.id} reviews={r.hrReviews} me={user?.userId} />}
+                    {(() => { const avg = averageOfPanel(panelWithoutHrDup(r.panel, r.hrReviews), r.hrReviews ?? []); return avg ? <div style={{ padding: '0 14px 10px' }}><ScoreAverageBox avg={avg} /></div> : null })()}
                     {r.status === 'planned' && !closed(app) && (
                       <div className="rec-round-actions">
                         {!attendedRound(r.round) && <Popconfirm title={t('rec.presentAsk')} onConfirm={() => attend.mutate(r.id)}><Button type="primary" icon={<CheckCircleOutlined />} loading={attend.isPending && attend.variables === r.id}>{t('rec.present')}</Button></Popconfirm>}

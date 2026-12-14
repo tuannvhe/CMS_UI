@@ -118,6 +118,7 @@ export default function DeleteApprovedPage() {
                 { value: 'overtime', label: t('del.kindOvertime') },
                 { value: 'finger', label: t('del.kindFinger') },
                 { value: 'leave', label: t('del.kindLeave') },
+                { value: 'hysupport', label: t('del.kindHySupport') },
               ]} />
             {isLeave && (
               <Select<string> value={leaveType} onChange={(v) => { setLeaveType(v); setPicked([]) }} style={{ width: 220 }} aria-label={t('del.leaveType')}

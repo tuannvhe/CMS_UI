@@ -27,6 +27,7 @@ import FeedModerationPage from './pages/feed/FeedModerationPage'
 import NotificationSettingsPage from './pages/system/NotificationSettingsPage'
 import MailTemplatesPage from './pages/system/MailTemplatesPage'
 import ApprovalsPage from './pages/approvals/ApprovalsPage'
+import HySupportApprovalsPage from './pages/approvals/HySupportApprovalsPage'
 import LeavePage from './pages/leave/LeavePage'
 import AttendancePage from './pages/AttendancePage'
 import ClosedAttendancePage from './pages/attendance/ClosedAttendancePage'
@@ -123,7 +124,7 @@ import AccountReclaimPage from './pages/system/AccountReclaimPage'
 import CustomsDeclarationsPage from './pages/customs/CustomsDeclarationsPage'
 import CustomsReconcilePage from './pages/customs/CustomsReconcilePage'
 import FacialDiffPage from './pages/attendance/FacialDiffPage'
-import PurchaseInvoicesPage from './pages/customs/PurchaseInvoicesPage'
+import LateEarlyStatsPage from './pages/attendance/LateEarlyStatsPage'
 import CustomsInvoiceAiPage from './pages/customs/CustomsInvoiceAiPage'
 import OrgTreePage from './pages/system/OrgTreePage'
 import OrgHrPage from './pages/system/OrgHrPage'
@@ -224,7 +225,6 @@ const IMPLEMENTED = new Set([
   '/customs/declarations',
   '/customs/reconcile',
   '/customs/invoice-ai',
-  '/customs/purchase-invoices',
   '/org/transfers',
   '/org/health',
   '/org/dashboard',
@@ -242,6 +242,7 @@ const IMPLEMENTED = new Set([
   '/payroll/retro',
   '/attendance/request-windows',
   '/attendance/facial-diff',
+  '/attendance/late-early-stats',
   '/attendance/ot-op-positions',
   '/payroll/retro/approve',
   '/payroll/people',
@@ -271,6 +272,7 @@ const IMPLEMENTED = new Set([
   '/approvals/goout',
   '/approvals/late',
   '/approvals/early',
+  '/approvals/hy-support',
   '/evaluation',
   '/lines/approval',
   '/lines/evaluator',
@@ -342,6 +344,7 @@ export default function App() {
         <Route path="approvals/goout" element={<RequireStaff><ApprovalsPage kind="goout" /></RequireStaff>} />
         <Route path="approvals/late" element={<RequireStaff><ApprovalsPage kind="late" /></RequireStaff>} />
         <Route path="approvals/early" element={<RequireStaff><ApprovalsPage kind="early" /></RequireStaff>} />
+        <Route path="approvals/hy-support" element={<RequireStaff><HySupportApprovalsPage /></RequireStaff>} />
         <Route path="evaluation" element={<RequireStaff><EvaluationPage /></RequireStaff>} />
         <Route path="lines/approval" element={<RequireAdmin><ApprovalLinePage /></RequireAdmin>} />
         <Route path="lines/evaluator" element={<RequireAdmin><EvaluatorLinePage /></RequireAdmin>} />
@@ -442,8 +445,8 @@ export default function App() {
         <Route path="system/account-reclaim" element={<RequireAdmin><AccountReclaimPage /></RequireAdmin>} />
         <Route path="customs/declarations" element={<RequireAdmin><CustomsDeclarationsPage /></RequireAdmin>} />
         <Route path="attendance/facial-diff" element={<RequireAdmin><FacialDiffPage /></RequireAdmin>} />
+        <Route path="attendance/late-early-stats" element={<RequireAdmin><LateEarlyStatsPage /></RequireAdmin>} />
         <Route path="customs/reconcile" element={<RequireAdmin><CustomsReconcilePage /></RequireAdmin>} />
-        <Route path="customs/purchase-invoices" element={<RequireAdmin><PurchaseInvoicesPage /></RequireAdmin>} />
         <Route path="customs/invoice-ai" element={<RequireAdmin><CustomsInvoiceAiPage /></RequireAdmin>} />
         <Route path="security/gate" element={<RequireSecurity><SecurityGatePage /></RequireSecurity>} />
         <Route path="security/late" element={<RequireSecurity><SecurityLatePage /></RequireSecurity>} />

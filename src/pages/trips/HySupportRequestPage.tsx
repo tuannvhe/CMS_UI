@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Alert, Avatar, Button, Card, Checkbox, Col, DatePicker, Empty, Input, Popconfirm, Row, Select, Space, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { CarOutlined, CheckOutlined, CloseOutlined, DeleteOutlined } from '@ant-design/icons'
+import { CarOutlined, DeleteOutlined, EditOutlined, UndoOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
@@ -9,6 +9,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { hySupportRequests } from '../../api/hySupportRequests'
 import type { HySupportExtra } from '../../api/hySupport'
 import { lookups } from '../../api/requests'
+import { calendarApi } from '../../api/calendar'
 import { useAuth } from '../../auth/AuthContext'
 import { PageBanner } from '../../components/PageBanner'
 import { PageTabs, usePageTab } from '../../components/PageTabs'
@@ -21,6 +22,7 @@ import { useToast } from '../../hooks/useToast'
 import { useDebouncedValue } from '../../hooks/useDebounce'
 import { foldFilter, foldText } from '../../utils/search'
 import { mergeVisible } from '../../utils/selection'
+import { EditHySupportDraftModal } from './EditHySupportDraftModal'
 
 const COLOR = { pending: 'processing', approved: 'success', rejected: 'error' } as const
 const dash = <span style={{ color: '#bbb' }}>—</span>
@@ -39,7 +41,6 @@ export default function HySupportRequestPage() {
   const tabs = [
     { key: 'register', label: t('req.tabRegister') },
     { key: 'submitted', label: t('req.tabSubmitted') },
-    { key: 'waiting', label: t('hysr.tabWaiting') },
   ]
   const [tab, setTab] = usePageTab(tabs)
   const [month, setMonth] = useState<Dayjs>(dayjs())
@@ -52,6 +53,9 @@ export default function HySupportRequestPage() {
   const dFilter = useDebouncedValue(filter)
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
   const [reason, setReason] = useState('')
+  const [offReason, setOffReason] = useState('')
+  const [skipped, setSkipped] = useState<string[]>([])   // ngày người dùng bỏ chọn (đổi khoảng ngày thì tính lại từ lịch)
+  const [forced, setForced] = useState<string[]>([])    // ngày nghỉ người dùng chọn lại
   const [apOne, setApOne] = useState<string>()
   const [apTwo, setApTwo] = useState<string>()
   const [apThree, setApThree] = useState<string>()
@@ -63,6 +67,9 @@ export default function HySupportRequestPage() {
   const { scope: approverScope, inferred } = useApproverScope(department, manual)
   const approvers = useQuery({ queryKey: ['req', 'approvers', approverScope], queryFn: () => lookups.approvers(approverScope!), enabled: !!approverScope, staleTime: 60 * 1000 })
   const list = useQuery({ queryKey: ['hy-support-req', 'list', m], queryFn: () => hySupportRequests.list(m), retry: false, placeholderData: (p) => p })
+  const drafts = useQuery({ queryKey: ['hy-support-req', 'drafts'], queryFn: hySupportRequests.drafts, retry: false })
+  const [selected, setSelected] = useState<number[]>([])
+  const [editing, setEditing] = useState<HySupportExtra | null>(null)
   const refresh = () => { qc.invalidateQueries({ queryKey: ['hy-support-req'] }); qc.invalidateQueries({ queryKey: ['hy-support'] }) }
   const errText = (e: unknown) => {
     const d = axios.isAxiosError(e) ? e.response?.data : undefined
@@ -78,25 +85,56 @@ export default function HySupportRequestPage() {
   const approverOptions = (approvers.data ?? []).map(approverOption)
   const isAdmin = !!me.data?.isAdmin
   const approversOk = isAdmin || [apOne, apTwo, apThree].filter(Boolean).length >= MIN_APPROVERS
-  const canAdd = allIds.length > 0 && !!range && reason.trim().length >= 5 && approversOk
+  const months = range ? Array.from(new Set(Array.from({ length: range[1].diff(range[0], 'day') + 1 }, (_, i) => range[0].add(i, 'day').format('YYYY-MM')))) : []
+  const cal = useQuery({
+    queryKey: ['hy-support-req', 'calendar', months.join(',')],
+    queryFn: async () => (await Promise.all(months.map((x) => calendarApi.month(Number(x.slice(0, 4)), Number(x.slice(5)))))).flatMap((c) => c.days),
+    enabled: months.length > 0, staleTime: staleLong,
+  })
+  const dayList = useMemo(() => {
+    if (!range) return []
+    const kinds = new Map((cal.data ?? []).map((d) => [d.date.slice(0, 10), d.kind]))
+    return Array.from({ length: range[1].diff(range[0], 'day') + 1 }, (_, i) => {
+      const d = range[0].add(i, 'day'); const key = d.format('YYYY-MM-DD'); const k = kinds.get(key)
+      return { key, d, off: !!k && k !== 'work' && k !== 'swap' }
+    })
+  }, [range, cal.data])
+  const isOn = (x: { key: string; off: boolean }) => x.off ? forced.includes(x.key) : !skipped.includes(x.key)
+  const toggleDay = (x: { key: string; off: boolean }) => {
+    if (x.off) setForced(forced.includes(x.key) ? forced.filter((k) => k !== x.key) : [...forced, x.key])
+    else setSkipped(skipped.includes(x.key) ? skipped.filter((k) => k !== x.key) : [...skipped, x.key])
+  }
+  const pickedDays = dayList.filter(isOn)
+  const offPicked = pickedDays.some((x) => x.off)
+  const canAdd = allIds.length > 0 && !!range && !cal.isLoading && pickedDays.length > 0 && reason.trim().length >= 5 && (!offPicked || offReason.trim().length >= 5) && approversOk
 
   const register = useMutation({
-    mutationFn: () => hySupportRequests.register(allIds.join('\n'), range![0].format('YYYY-MM-DD'), range![1].format('YYYY-MM-DD'), reason.trim(), [apOne, apTwo, apThree]),
+    mutationFn: () => hySupportRequests.register(allIds.join('\n'), range![0].format('YYYY-MM-DD'), range![1].format('YYYY-MM-DD'), reason.trim(), [apOne, apTwo, apThree], pickedDays.map((x) => x.key), offPicked ? offReason.trim() : undefined),
     onSuccess: (r) => {
-      if (r.added > 0) toast.success(t(isAdmin ? 'hysr.addedAdmin' : 'hysr.sent', { added: r.added })); else toast.warning(t('hysr.sentNone'))
+      if (r.added > 0) toast.success(t('hysr.drafted', { added: r.added })); else toast.warning(t('hysr.sentNone'))
       if (r.duplicate) toast.warning(t('hys.extra.dup', { count: r.duplicate }))
       if (r.notFound.length) toast.warning(t('hysr.skipped', { list: r.notFound.slice(0, 5).join(', ') }))
-      setChecked([]); setManual(''); setReason(''); refresh()
+      setChecked([]); setManual(''); setReason(''); setOffReason(''); setSkipped([]); setForced([]); refresh()
     },
     onError: (e) => toast.error(errText(e)),
   })
-  const approve = useMutation({ mutationFn: (ids: number[]) => hySupportRequests.approve(ids), onSuccess: () => { toast.success(t('hysr.approved')); refresh() }, onError: (e) => toast.error(errText(e)) })
-  const reject = useMutation({ mutationFn: (v: { id: number; reason: string }) => hySupportRequests.reject([v.id], v.reason), onSuccess: () => { toast.success(t('hysr.rejected')); refresh() }, onError: (e) => toast.error(errText(e)) })
+  const submit = useMutation({
+    mutationFn: () => hySupportRequests.submit(selected),
+    onSuccess: (r) => {
+      if (r.sent > 0) toast.success(t(isAdmin ? 'hysr.submittedAdmin' : 'hysr.submittedN', { sent: r.sent })); else toast.warning(t('hysr.submitNone'))
+      setSelected([]); refresh()
+    },
+    onError: (e) => toast.error(errText(e)),
+  })
+  const removeDrafts = useMutation({
+    mutationFn: () => hySupportRequests.deleteDrafts(selected),
+    onSuccess: (r) => { toast.success(t('hysr.draftsDeleted', { n: r.deleted })); setSelected([]); refresh() },
+    onError: (e) => toast.error(errText(e)),
+  })
+  const recall = useMutation({ mutationFn: (id: number) => hySupportRequests.recall(id), onSuccess: () => { toast.success(t('hysr.recalled')); refresh() }, onError: (e) => toast.error(errText(e)) })
   const cancel = useMutation({ mutationFn: (id: number) => hySupportRequests.cancel(id), onSuccess: () => { toast.success(t('hysr.cancelled')); refresh() }, onError: (e) => toast.error(errText(e)) })
 
-  const [rejectReason, setRejectReason] = useState('')
   const myId = (user?.userId ?? '').toString()
-  const isMyTurn = (r: HySupportExtra) => r.status === 'pending' && r.step >= 1 && same(r.approverIds?.[r.step - 1], myId)
 
   const cols = useMemo<ColumnsType<HySupportExtra>>(() => [
     { title: t('hys.col.code'), dataIndex: 'employeeId', key: 'employeeId', width: 110 },
@@ -132,25 +170,24 @@ export default function HySupportRequestPage() {
       title: '', key: 'action', width: 170, fixed: 'right',
       render: (_: unknown, r: HySupportExtra) => (
         <Space size={4}>
-          {isMyTurn(r) && <Button size="small" type="primary" icon={<CheckOutlined />} loading={approve.isPending} onClick={() => approve.mutate([r.id])}>{t('hysr.approve')}</Button>}
-          {isMyTurn(r) && (
-            <Popconfirm title={<Input size="small" autoFocus maxLength={100} placeholder={t('hysr.rejectReason')} onChange={(e) => setRejectReason(e.target.value)} />} okText={t('hysr.reject')}
-              okButtonProps={{ danger: true }} onConfirm={() => { if (rejectReason.trim()) reject.mutate({ id: r.id, reason: rejectReason.trim() }); else toast.warning(t('hysr.rejectReason')) }} onCancel={() => setRejectReason('')}>
-              <Button size="small" danger icon={<CloseOutlined />} />
-            </Popconfirm>
+          {r.status === 'pending' && r.step === 1 && same(r.createdBy, myId) && (
+            <Popconfirm title={t('hysr.recallConfirm')} onConfirm={() => recall.mutate(r.id)}><Button size="small" icon={<UndoOutlined />}>{t('hysr.recall')}</Button></Popconfirm>
           )}
-          {r.status === 'pending' && same(r.createdBy, myId) && (
+          {r.status === 'pending' && r.step > 1 && same(r.createdBy, myId) && (
             <Popconfirm title={t('hysr.cancelConfirm')} onConfirm={() => cancel.mutate(r.id)}><Button size="small" icon={<DeleteOutlined />} /></Popconfirm>
           )}
         </Space>
       ),
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [t, myId, approve.isPending])
+  ], [t, myId, recall.isPending])
 
-  const rows = list.data ?? []
-  const shown = tab === 'waiting' ? rows.filter(isMyTurn) : rows
-  const waiting = me.data?.waitingForMe ?? 0
+  const rows = (list.data ?? []).filter((r) => r.status !== 'draft')   // nháp chỉ hiện ở danh sách nháp của tab Đăng ký
+  const draftCols: ColumnsType<HySupportExtra> = [
+    ...cols.filter((c) => c.key !== 'status' && c.key !== 'action'),
+    { title: '', key: 'edit', width: 90, fixed: 'right', render: (_: unknown, r: HySupportExtra) => <Button size="small" icon={<EditOutlined />} onClick={() => setEditing(r)}>{t('hysr.edit')}</Button> },
+  ]
+  const shown = rows
 
   return (
     <div className="page wide">
@@ -159,7 +196,7 @@ export default function HySupportRequestPage() {
         title={t('nav.hySupportRequest')} subtitle={t('nav.hySupportRequestDesc')}
         chips={[`1 · ${t('req.sectionEmployees')}`, `2 · ${t('hysr.sectionDays')}`, `3 · ${t('req.sectionApprovers')}`, `4 · ${t('hysr.send')}`]}
       />
-      <PageTabs items={tabs.map((x) => (x.key === 'waiting' && waiting > 0 ? { ...x, label: `${x.label} (${waiting})` } : x))} active={tab} onChange={setTab} />
+      <PageTabs items={tabs} active={tab} onChange={setTab} />
       {tab === 'register' && (
         <Card style={{ marginBottom: 16 }}>
           <Alert type="info" showIcon style={{ marginBottom: 14 }} title={isAdmin ? t('hysr.hintAdmin') : t('hysr.hint')} />
@@ -194,9 +231,22 @@ export default function HySupportRequestPage() {
             <Col xs={24} md={12} xl={7}><div className="req-panel">
               <Step n={2} title={t('hysr.sectionDays')} />
               <Space orientation="vertical" style={{ width: '100%' }} size={10}>
-                <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" value={range} onChange={(v) => setRange(v && v[0] && v[1] ? [v[0], v[1]] : null)}
+                <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" value={range} onChange={(v) => { setRange(v && v[0] && v[1] ? [v[0], v[1]] : null); setSkipped([]); setForced([]) }}
                   disabledDate={(d) => d.isAfter(dayjs(), 'day') || d.isBefore(dayjs().subtract(62, 'day'), 'day')} />
-                {range && <Typography.Text>{t('req.total')}: <b>{range[1].diff(range[0], 'day') + 1}</b> {t('hysr.days')}</Typography.Text>}
+                {range && (
+                  <>
+                    <Typography.Text>{t('req.total')}: <b>{pickedDays.length}</b> / {dayList.length} {t('hysr.days')}</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('hysr.offHint')}</Typography.Text>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {dayList.map((x) => (
+                        <Checkbox key={x.key} checked={isOn(x)} onChange={() => toggleDay(x)}>
+                          {x.d.format('DD/MM')} {x.off && <Tag color="warning" variant="filled" style={{ margin: 0 }}>{t('hysr.offTag')}</Tag>}
+                        </Checkbox>
+                      ))}
+                    </div>
+                    {offPicked && <Input.TextArea rows={2} maxLength={150} value={offReason} onChange={(e) => setOffReason(e.target.value)} placeholder={t('hysr.offReasonPh')} />}
+                  </>
+                )}
                 <Input.TextArea rows={3} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('hysr.reasonPh')} />
               </Space>
             </div></Col>
@@ -214,18 +264,39 @@ export default function HySupportRequestPage() {
                   {range && <span className="chip">{range[0].format('DD/MM')} – {range[1].format('DD/MM/YYYY')}</span>}
                 </div>
                 <Button type="primary" size="large" block disabled={!canAdd} loading={register.isPending} onClick={() => register.mutate()}>
-                  {t('hysr.send')}{allIds.length > 0 ? ` (${allIds.length})` : ''}
+                  {t('req.add')}{allIds.length > 0 ? ` (${allIds.length})` : ''}
                 </Button>
               </Space>
             </div></Col>
           </Row>
         </Card>
       )}
+      {tab === 'register' ? (
+        <div className="list-table">
+          <DataTable<HySupportExtra> rowKey="id" size="small" sticky={false} loading={drafts.isFetching} columns={draftCols} dataSource={drafts.data ?? []}
+            rowSelection={{ selectedRowKeys: selected, onChange: (k) => setSelected(k as number[]) }} pagination={{ pageSize: 50, showSizeChanger: false }}
+            scroll={{ x: 1200 }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('leave.draftsEmpty')} /> }}
+            toolbar={(
+              <Space wrap>
+                <Typography.Text strong>{t('req.drafts')}</Typography.Text>
+                <Tag variant="filled" color="processing">{drafts.data?.length ?? 0}</Tag>
+                <Popconfirm title={t('req.confirmSubmit', { n: selected.length })} okText={t('req.submit')} cancelText={t('req.cancel')} disabled={selected.length === 0} onConfirm={() => submit.mutate()}>
+                  <Button type="primary" disabled={selected.length === 0} loading={submit.isPending}>{t('req.submit')} ({selected.length})</Button>
+                </Popconfirm>
+                <Popconfirm title={t('req.confirmDelete', { n: selected.length })} okText={t('req.delete')} okButtonProps={{ danger: true }} cancelText={t('req.cancel')} disabled={selected.length === 0} onConfirm={() => removeDrafts.mutate()}>
+                  <Button danger disabled={selected.length === 0} loading={removeDrafts.isPending}>{t('req.delete')} ({selected.length})</Button>
+                </Popconfirm>
+              </Space>
+            )} />
+        </div>
+      ) : (
       <div className="list-table">
-        <DataTable<HySupportExtra> rowKey="id" size="small" sticky={false} loading={list.isFetching} columns={cols} dataSource={tab === 'register' ? shown.filter((r) => same(r.createdBy, myId)) : shown}
+        <DataTable<HySupportExtra> rowKey="id" size="small" sticky={false} loading={list.isFetching} columns={cols} dataSource={shown}
           scroll={{ x: 1500 }} filterResetKey={`${m}${tab}`} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('hys.extra.empty')} /> }}
-          toolbar={<Space wrap><Typography.Text strong>{tab === 'waiting' ? t('hysr.tabWaiting') : t('hysr.list')}</Typography.Text><DatePicker picker="month" allowClear={false} value={month} onChange={(v) => v && setMonth(v)} format="MM/YYYY" /></Space>} />
+          toolbar={<Space wrap><Typography.Text strong>{t('hysr.list')}</Typography.Text><DatePicker picker="month" allowClear={false} value={month} onChange={(v) => v && setMonth(v)} format="MM/YYYY" /></Space>} />
       </div>
+      )}
+      <EditHySupportDraftModal row={editing} isAdmin={isAdmin} onClose={() => setEditing(null)} />
     </div>
   )
 }

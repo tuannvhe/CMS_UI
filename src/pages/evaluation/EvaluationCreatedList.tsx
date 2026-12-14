@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, DatePicker, Select, Space, Tag, Tooltip } from 'antd'
+import { Alert, Button, Checkbox, DatePicker, Select, Space, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { DeleteOutlined, WarningOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import { evaluations, type EvaluationSet } from '../../api/evaluations'
 import { lines } from '../../api/lines'
 import { apiErrorCode } from '../../api/requests'
 import { useToast } from '../../hooks/useToast'
+import { AppModal } from '../../components/AppModal'
 import { EvaluationLineModal } from './EvaluationLineModal'
 import { DataTable } from '../../components/DataTable'
 import { SearchBox } from '../../components/SearchBox'
@@ -27,6 +28,9 @@ export function EvaluationCreatedList() {
   const [search, setSearch] = useState('')
   const [delTarget, setDelTarget] = useState<EvaluationSet | null>(null)
   const [target, setTarget] = useState<EvaluationSet | null>(null)   // đơn đang xem / sửa line
+  const [selected, setSelected] = useState<string[]>([])
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [understood, setUnderstood] = useState(false)
   const message = useToast()
   const qc = useQueryClient()
   const parts = useQuery({ queryKey: ['lines', 'lookups'], queryFn: lines.lookups, staleTime: 30_000 })
@@ -40,6 +44,28 @@ export function EvaluationCreatedList() {
   const detail = useQuery({
     queryKey: ['evaluations', 'audit-set', target ? key(target) : ''], enabled: !!target, gcTime: 0,
     queryFn: () => evaluations.auditSet(target!.employeeId, target!.dateRate.slice(0, 10), target!.typeRate),
+  })
+  // Đơn đã chọn (kể cả đã lọc khỏi bảng) và số đơn trong đó đã có vòng xác nhận / điểm
+  const pickedSets = useMemo(() => { const set = new Set(selected); return rows.filter((s) => set.has(key(s))) }, [rows, selected])
+  const withData = pickedSets.filter((s) => s.rounds.some((r) => r.confirmed || (r.markCount ?? 0) > 0)).length
+  const closeBulk = () => { setBulkOpen(false); setUnderstood(false) }
+  const bulkRemove = useMutation({
+    mutationFn: () => evaluations.deleteBatch(selected.map((k) => { const [employeeId, dateRate, typeRate] = k.split('|'); return { employeeId, dateRate, typeRate } }), understood),
+    onSuccess: (r) => {
+      if (r.skipped.length) {
+        message.warning(t('eva.auditBulkResultSkipped', { n: r.deleted, skipped: r.skipped.length }))
+        message.error(t('eva.createdBulkSkipped', { list: r.skipped.map((x) => x.employeeId).join(', ') }))
+      } else message.success(t('eva.auditBulkResult', { n: r.deleted }))
+      closeBulk(); setSelected([]); qc.invalidateQueries({ queryKey: ['evaluations'] })
+    },
+    onError: () => message.error(t('req.err.generic')),
+  })
+  // Tick "không còn sử dụng": chỉ đổi cờ của đơn, không đụng line / điểm; đơn kỳ sau vẫn tạo và gửi mail bình thường
+  const toggleNotUsed = useMutation({
+    mutationFn: (v: { sets: EvaluationSet[]; notUsed: boolean; bulk?: boolean }) =>
+      evaluations.setNotUsed(v.sets.map((s) => ({ employeeId: s.employeeId, dateRate: s.dateRate.slice(0, 10), typeRate: s.typeRate })), v.notUsed),
+    onSuccess: (r, v) => { message.success(t(v.notUsed ? 'eva.notUsedSaved' : 'eva.notUsedCleared', { n: r.updated })); if (v.bulk) setSelected([]); qc.invalidateQueries({ queryKey: ['evaluations'] }) },
+    onError: (e) => message.error(apiErrorCode(e).detail === 'not_used_column_missing' ? t('eva.notUsedNeedSql') : t('req.err.generic')),
   })
   const fix = useMutation({
     mutationFn: (v: { line: { round: number; userId: string }[]; newDate: string | null; syncDepartment: boolean }) =>
@@ -55,6 +81,7 @@ export function EvaluationCreatedList() {
     { title: t('eva.employeeId'), dataIndex: 'employeeId', width: 110 },
     { title: t('eva.fullName'), dataIndex: 'fullName', width: 200 },
     { title: t('eva.department'), dataIndex: 'department', width: 220 },
+    { title: t('eva.position'), dataIndex: 'position', width: 110 },
     { title: t('eva.typeRate'), dataIndex: 'typeRate', width: 240, render: (v: string) => <Tag color="green" variant="filled">{v}</Tag> },
     { title: t('eva.dateRate'), dataIndex: 'dateRate', width: 120, render: (v: string) => dayjs(v).format('DD/MM/YYYY') },
     {
@@ -82,6 +109,16 @@ export function EvaluationCreatedList() {
       },
     },
     {
+      title: <Tooltip title={t('eva.notUsedTip')}>{t('eva.notUsedCol')}</Tooltip>, width: 130, align: 'center',
+      filters: [{ text: t('eva.notUsedFilterYes'), value: 'yes' }, { text: t('eva.notUsedFilterNo'), value: 'no' }],
+      onFilter: (v, s) => (v === 'yes') === !!s.notUsed,
+      render: (_: unknown, s: EvaluationSet) => (
+        <Tooltip title={s.notUsed ? t('eva.notUsedUndo') : t('eva.notUsedBy')}>
+          <Checkbox checked={!!s.notUsed} disabled={toggleNotUsed.isPending} onChange={(e) => toggleNotUsed.mutate({ sets: [s], notUsed: e.target.checked })} />
+        </Tooltip>
+      ),
+    },
+    {
       title: '', width: 230,
       render: (_: unknown, s: EvaluationSet) => (
         <Space size={6}>
@@ -96,7 +133,8 @@ export function EvaluationCreatedList() {
     <>
       <Alert type="info" showIcon title={t('eva.createdNote')} style={{ marginBottom: 16 }} />
       <DataTable<EvaluationSet>
-        rowKey={key} loading={list.isFetching} columns={columns} dataSource={rows} pagination={{ pageSize: 50, showSizeChanger: false }}
+        rowKey={key} rowClassName={(s) => (s.notUsed ? 'eva-not-used-row' : '')} loading={list.isFetching} columns={columns} dataSource={rows} pagination={{ pageSize: 50, showSizeChanger: false }}
+        rowSelection={{ selectedRowKeys: selected, preserveSelectedRowKeys: true, onChange: (k) => setSelected(k as string[]) }}
         locale={{ emptyText: list.isError ? t('req.err.generic') : t('eva.createdEmpty') }}
         toolbar={(
           <Space wrap>
@@ -105,10 +143,24 @@ export function EvaluationCreatedList() {
             <Select showSearch filterOption={foldFilter()} allowClear style={{ width: 240 }} placeholder={t('req.deptPlaceholder')} value={department} onChange={setDepartment}
               options={(parts.data?.parts ?? []).map((p) => ({ value: p, label: p }))} />
             <SearchBox allowClear style={{ width: 230 }} placeholder={t('eva.search')} onSearch={setSearch} />
+            <Button disabled={selected.length === 0} loading={toggleNotUsed.isPending} onClick={() => toggleNotUsed.mutate({ sets: pickedSets, notUsed: true, bulk: true })}>{t('eva.notUsedMarkBulk')} ({selected.length})</Button>
+            <Button disabled={selected.length === 0} loading={toggleNotUsed.isPending} onClick={() => toggleNotUsed.mutate({ sets: pickedSets, notUsed: false, bulk: true })}>{t('eva.notUsedUnmarkBulk')} ({selected.length})</Button>
+            <Button danger icon={<DeleteOutlined />} disabled={selected.length === 0} onClick={() => setBulkOpen(true)}>{t('eva.auditBulkDelete')} ({selected.length})</Button>
             <Button onClick={() => list.refetch()} loading={list.isFetching}>{t('apr.reload')}</Button>
           </Space>
         )}
       />
+      <AppModal open={bulkOpen} onClose={closeBulk} size="sm" danger icon={<DeleteOutlined />} title={t('eva.auditBulkTitle')}
+        subtitle={t('eva.auditBulkSubtitle', { n: selected.length })} onOk={() => bulkRemove.mutate()} okText={t('eva.auditDeleteDo')} okLoading={bulkRemove.isPending}
+        okDisabled={withData > 0 && !understood}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={12}>
+          {withData === 0 && <Alert type="warning" showIcon title={t('eva.auditBulkInfo')} />}
+          {withData > 0 && <>
+            <Alert type="error" showIcon title={t('eva.createdBulkDanger', { withData, n: selected.length })} />
+            <Checkbox checked={understood} onChange={(e) => setUnderstood(e.target.checked)}>{t('eva.auditDeleteAck')}</Checkbox>
+          </>}
+        </Space>
+      </AppModal>
       <EvaluationDeleteModal target={delTarget} onClose={() => setDelTarget(null)} />
       <EvaluationLineModal
         subject={target && detail.data ? { employeeId: target.employeeId, fullName: target.fullName, position: target.position, department: target.department, typeRate: target.typeRate, dateRate: target.dateRate } : null}

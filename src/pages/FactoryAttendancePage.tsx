@@ -125,7 +125,7 @@ export default function FactoryAttendancePage({ scoped = false }: { scoped?: boo
       )}
 
       <div className="att-table">
-        <DataTable<AttendanceDay>
+        <DataTable<AttendanceDay> mobileCards={false}
           rowKey={(r) => `${r.employeeId}|${r.date}`}
           size="small"
           sticky={false}

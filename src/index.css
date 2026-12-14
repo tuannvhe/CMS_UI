@@ -390,6 +390,8 @@ button { font-family: inherit; }
 .data-table .ant-table-tbody > tr.ant-table-row:last-child > td { border-bottom: 0; }
 .data-table .ant-table-cell-fix-left, .data-table .ant-table-cell-fix-right { background: inherit; }
 .data-table .ant-table-cell-fix-left-last::after, .data-table .ant-table-cell-fix-right-first::after { box-shadow: none; }
+/* Ô tiêu đề của cột ghim luôn sticky: tay kéo độ rộng ép position relative làm tiêu đề lệch sang phải bằng độ rộng các cột đứng trước */
+.ant-table-thead > tr > th.ant-table-cell-fix-sticky { position: sticky !important; }
 
 /* Dòng mở rộng và bảng con bên trong */
 .data-table .ant-table-expanded-row > td { background: var(--c-surface-2) !important; padding: 12px 16px 16px !important; }
@@ -3490,3 +3492,440 @@ fieldset:disabled .site-opt { opacity: .6; cursor: not-allowed; }
 .hn-finger .hf-row-absent > td:first-child { box-shadow: inset 3px 0 0 #D92D20; }
 @media (max-width: 900px) { .hn-finger .hf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .hn-finger .hf-stat-value { font-size: 22px; } .hn-finger .hf-filter .ant-picker { width: 100%; } }
+
+/* DataTable → thẻ trên điện thoại (components/MobileCardList.tsx) */
+.mcl { display: grid; gap: 10px; padding: 10px; }
+.mcl-card { border: 1px solid var(--c-border, #EAECF0); border-radius: 12px; padding: 10px 12px; background: #fff; }
+.mcl-head { display: flex; align-items: center; gap: 10px; }
+.mcl-title { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.mcl-grid { margin: 8px 0 0; display: grid; gap: 4px; }
+.mcl-row { display: grid; grid-template-columns: minmax(84px, 38%) 1fr; gap: 8px; font-size: 13.5px; align-items: baseline; }
+.mcl-row dt { color: var(--c-muted, #667085); font-size: 12.5px; }
+.mcl-row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.mcl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--c-border, #EAECF0); }
+.mcl-expand { margin-top: 8px; overflow-x: auto; }
+.mcl .ant-pagination { justify-self: center; }
+.mcl-card.row-holiday { border-left: 4px solid #F04438; } .mcl-card.row-off { border-left: 4px solid #98A2B3; } .mcl-card.row-absent { border-left: 4px solid #F79009; }
+
+/* Popup chọn ngày/khoảng ngày: nằm gọn trong viewport trên mobile (presets xếp ngang phía trên lịch) */
+@media (max-width: 575px) {
+  .ant-picker-dropdown { left: 8px !important; right: 8px !important; width: auto !important; max-width: calc(100vw - 16px) !important; }
+  .ant-picker-dropdown .ant-picker-range-wrapper,
+  .ant-picker-dropdown .ant-picker-panel-container,
+  .ant-picker-dropdown .ant-picker-panel-layout { max-width: 100%; min-width: 0; }
+  .ant-picker-dropdown .ant-picker-panel-container { overflow-x: auto; }
+  .ant-picker-dropdown .ant-picker-panel-layout { flex-direction: column; }
+  .ant-picker-dropdown .ant-picker-presets { max-width: 100%; min-width: 0; border-bottom: 1px solid rgba(5,5,5,.06); }
+  .ant-picker-dropdown .ant-picker-presets ul { display: flex; flex-wrap: wrap; gap: 4px; height: auto; padding: 6px 8px; }
+  .ant-picker-dropdown .ant-picker-presets li { padding: 4px 10px; }
+  .ant-picker-dropdown .ant-picker-panels { flex-direction: column; max-width: 100%; }
+  .ant-picker-dropdown .ant-picker-panel { max-width: 100%; }
+  .ant-picker-dropdown .ant-picker-date-panel,
+  .ant-picker-dropdown .ant-picker-date-panel .ant-picker-body { width: 100%; }
+  .ant-picker-dropdown .ant-picker-content { width: 100%; table-layout: fixed; }
+}
+
+
+/* ===== Thanh menu gọn có ghim (layout/CompactSidebar.tsx, 2026-12-11): một cột thay cho cột icon + cột danh sách. Tiền tố nvc- (không dùng cs-: trùng màn tờ khai) ===== */
+@media (min-width: 768px) {
+  .app-shell.nav-compact {
+    --nvc-w: 292px;
+    grid-template-columns: var(--nvc-w) minmax(0, 1fr);
+    grid-template-areas:
+      'rail topbar'
+      'rail main'
+      'status status';
+  }
+  .app-shell.nav-compact.nvc-collapsed { --nvc-w: 76px; }
+  .app-shell.nav-compact .app-side, .app-shell.nav-compact .side-toggle { display: none; }
+}
+@media (max-width: 767px) { .nvc-root { display: none; } }
+.nvc-root { --nvc-hi: var(--c-primary); grid-area: rail; position: relative; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 12px; overflow: hidden; contain: layout paint;
+  background: linear-gradient(180deg, var(--c-surface) 0%, var(--c-surface-2) 100%); border-right: 1px solid var(--c-border); animation: nvc-fade .2s ease both; }
+@keyframes nvc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nvc-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes nvc-pop { 0% { transform: scale(1); } 40% { transform: scale(1.5) rotate(-12deg); } 100% { transform: scale(1); } }
+.nvc-root button { font-family: inherit; }
+.nvc-root button:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.nvc-head { display: flex; align-items: center; gap: 10px; padding: 2px 4px 10px; }
+.nvc-logo { width: 40px; height: 40px; flex: none; border-radius: 12px; background: #fff; padding: 5px; border: 1px solid var(--c-border); box-shadow: var(--shadow-sm); }
+.nvc-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.nvc-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvc-iconbtn { width: 36px; height: 36px; flex: none; border: 0; border-radius: 11px; background: transparent; color: var(--c-muted); display: grid; place-items: center; font-size: 17px; cursor: pointer; transition: background .15s, color .15s; }
+.nvc-iconbtn:hover { background: var(--c-tint); color: var(--nvc-hi); }
+.nvc-iconbtn.on { background: var(--c-tint-strong); color: var(--nvc-hi); }
+.nvc-search { display: flex; justify-content: flex-start; align-items: center; gap: 9px; width: 100%; height: 42px; padding: 0 10px 0 13px; border: 1px solid var(--c-border); border-radius: 13px; background: var(--c-surface); box-shadow: var(--shadow-sm); color: var(--c-muted); font-size: 13.5px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.nvc-search:hover { border-color: var(--c-primary); box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--c-primary) 60%, transparent); }
+.nvc-search > span:not(.anticon) { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvc-search kbd { font: 600 11px inherit; font-family: inherit; padding: 2px 7px; border: 1px solid var(--c-border); border-radius: 7px; background: var(--c-surface-2); color: var(--c-muted); }
+.nvc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 6px -6px 0; padding: 0 6px 8px; }
+.nvc-inner { position: relative; display: flex; flex-direction: column; gap: 2px; }
+/* thanh xanh trượt theo màn đang xem */
+.nvc-ind { position: absolute; left: 0; right: 0; top: 0; z-index: 0; border-radius: 13px; pointer-events: none; will-change: transform; background: linear-gradient(135deg, var(--c-primary) 0%, color-mix(in srgb, var(--c-primary) 78%, var(--c-accent)) 100%); box-shadow: 0 10px 20px -12px color-mix(in srgb, var(--c-primary) 85%, transparent); transition: opacity .2s; }
+.nvc-ind.animate { transition: transform .34s cubic-bezier(.3, 1.2, .5, 1), height .26s ease, opacity .2s; }
+.nvc-lab { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-muted); padding: 12px 10px 6px; }
+.nvc-lab:first-of-type { padding-top: 4px; }
+.nvc-lab-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; font-size: 10.5px; letter-spacing: 0; background: color-mix(in srgb, #F79009 16%, transparent); color: #B54708; }
+.nvc-hint { display: flex; align-items: center; gap: 8px; margin: 0 2px 2px; padding: 10px 12px; border: 1.5px dashed var(--c-border); border-radius: 13px; font-size: 12.5px; line-height: 1.4; color: var(--c-muted); }
+.nvc-hint .anticon { color: #F79009; font-size: 15px; flex: none; }
+.nvc-row { position: relative; z-index: 1; display: flex; align-items: center; border-radius: 13px; transition: background .15s; }
+.nvc-pin { animation: nvc-in .28s ease both; }
+.nvc-pin .nvc-link { padding: 5px 8px; font-size: 13px; gap: 9px; }
+.nvc-pin .nvc-ico { width: 24px; height: 24px; border-radius: 8px; font-size: 13px; }
+.nvc-pin .nvc-t2 { display: none; }   /* tên phân hệ xem ở chú thích khi rê chuột, để hàng gọn bằng các màn con */
+.nvc-row:hover { background: color-mix(in srgb, var(--c-primary) 7%, transparent); }
+.nvc-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 0; border-radius: 13px; background: transparent; color: var(--c-text); font-size: 13.5px; text-align: left; cursor: pointer; }
+.nvc-ico { width: 28px; height: 28px; flex: none; border-radius: 9px; display: grid; place-items: center; font-size: 15px; background: color-mix(in srgb, var(--c-text) 5%, transparent); color: var(--c-muted); transition: background .15s, color .15s; }
+.nvc-row:hover .nvc-ico { background: var(--c-tint-strong); color: var(--nvc-hi); }
+.nvc-txt { flex: 1; min-width: 0; font-weight: 550; display: flex; flex-direction: column; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvc-t1 { overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.nvc-t2 { font-size: 11.5px; font-weight: 450; color: var(--c-muted); overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+/* màn đang xem: chữ trắng nổi trên thanh trượt */
+.nvc-row.on:not(.sec), .nvc-row.on:not(.sec):hover { background: transparent; }
+.nvc-row.on:not(.sec) .nvc-link { color: #fff; }
+.nvc-row.on:not(.sec) .nvc-t2 { color: rgba(255, 255, 255, .8); }
+.nvc-row.on:not(.sec) .nvc-ico, .nvc-row.on:not(.sec) .nvc-wsico { background: rgba(255, 255, 255, .2); color: #fff; box-shadow: none; }
+/* màn đang xem nhưng đã có ở mục Ghim: chỉ tô nhạt để khỏi có hai thanh */
+.nvc-row.on.sec { background: var(--c-tint); }
+.nvc-row.on.sec .nvc-link { color: var(--nvc-hi); font-weight: 600; }
+.nvc-row.on.sec .nvc-ico { background: var(--c-tint-strong); color: var(--nvc-hi); }
+.nvc-star { width: 30px; height: 30px; flex: none; margin-right: 4px; border: 0; border-radius: 9px; background: transparent; color: var(--c-muted); display: grid; place-items: center; font-size: 15px; cursor: pointer; opacity: 0; transition: opacity .15s, color .15s, transform .15s; }
+.nvc-row:hover .nvc-star, .nvc-row:focus-within .nvc-star, .nvc-star:focus-visible, .nvc-star.on { opacity: 1; }
+.nvc-star:hover { color: #F79009; transform: scale(1.18); }
+.nvc-star.on { color: #F79009; }
+.nvc-star.pop .anticon { animation: nvc-pop .45s ease; }
+.nvc-row.on:not(.sec) .nvc-star { color: rgba(255, 255, 255, .85); }
+.nvc-row.on:not(.sec) .nvc-star.on { color: #FEC84B; }
+@media (hover: none) { .nvc-star { opacity: 1; } }
+.nvc-grp { margin-top: 2px; position: relative; z-index: 1; }
+.nvc-gh { width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 0; border-radius: 13px; background: transparent; color: var(--c-text); font-size: 14px; cursor: pointer; transition: background .15s; }
+.nvc-gh:hover { background: color-mix(in srgb, var(--c-primary) 7%, transparent); }
+.nvc-ws-t { font-weight: 650; flex-direction: row; align-items: center; }
+.nvc-wsico { width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center; font-size: 16px; background: var(--c-tint); color: var(--nvc-hi); transition: background .2s, color .2s, box-shadow .2s; }
+.nvc-grp.cur .nvc-wsico { background: linear-gradient(135deg, var(--c-primary), var(--c-accent)); color: #fff; box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--c-primary) 70%, transparent); }
+.nvc-grp.cur .nvc-ws-t { color: var(--nvc-hi); }
+.nvc-caret { font-size: 10px; color: var(--c-muted); transition: transform .22s; }
+.nvc-grp.open .nvc-caret { transform: rotate(90deg); }
+.nvc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s cubic-bezier(.4, 0, .2, 1); }
+.nvc-grp.open .nvc-body { grid-template-rows: 1fr; }
+.nvc-body-in { min-height: 0; overflow: hidden; margin-left: 25px; padding-left: 10px; border-left: 2px solid var(--c-border); display: flex; flex-direction: column; gap: 1px; transition: border-color .2s; }
+.nvc-grp.cur .nvc-body-in { border-left-color: color-mix(in srgb, var(--c-primary) 45%, var(--c-border)); }
+.nvc-grp.open .nvc-body-in { margin-top: 3px; margin-bottom: 4px; }
+.nvc-grp:not(.open) .nvc-body-in { visibility: hidden; transition: visibility 0s .26s; }   /* nhóm đang đóng: bỏ khỏi thứ tự Tab và trình đọc màn hình */
+.nvc-sub .nvc-link { padding: 5px 8px; font-size: 13px; gap: 9px; }
+.nvc-sub .nvc-ico { width: 24px; height: 24px; border-radius: 8px; font-size: 13px; }
+.nvc-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--c-border); }
+.nvc-user { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 0; border-radius: 13px; background: transparent; color: var(--c-text); text-align: left; cursor: pointer; transition: background .15s; }
+.nvc-user:hover { background: color-mix(in srgb, var(--c-primary) 7%, transparent); }
+.nvc-user-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.nvc-user-t b { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvc-user-t span { font-size: 11.5px; color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* huy hiệu dạng viên thuốc, đồng nhất */
+.nvc-root .ant-badge-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: 11px; font-weight: 700; line-height: 20px; box-shadow: none; }
+/* thu gọn: chỉ còn icon */
+.nvc-col { align-items: center; padding: 14px 0 12px; gap: 6px; }
+.nvc-col .nvc-head { flex-direction: column; gap: 8px; padding: 0 0 6px; }
+.nvc-col .nvc-user { flex: none; padding: 4px; margin-top: 4px; }
+.nvc-col-list { width: 100%; padding: 2px 8px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; overflow-y: auto; scrollbar-width: none; }
+.nvc-col-list::-webkit-scrollbar { display: none; }
+.nvc-ws-wrap { display: inline-flex; }
+.nvc-ws-ico { position: relative; width: 46px; height: 46px; border: 0; border-radius: 14px; background: transparent; color: var(--c-muted); display: grid; place-items: center; font-size: 20px; cursor: pointer; transition: background .15s, color .15s, box-shadow .2s; }
+.nvc-ws-ico:hover { background: var(--c-tint-strong); color: var(--nvc-hi); }
+.nvc-ws-ico.on { background: linear-gradient(135deg, var(--c-primary), var(--c-accent)); color: #fff; box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--c-primary) 80%, transparent); }
+.nvc-ws-ico .anticon { color: inherit; }
+.nvc-search-ico { font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .nvc-root, .nvc-pin, .nvc-body, .nvc-caret, .nvc-row, .nvc-star, .nvc-star.pop .anticon, .nvc-ind.animate { animation: none; transition: none; } }
+[data-theme='dark'] .nvc-root { --nvc-hi: #8FD6A8; }   /* chữ nhấn xanh sáng hơn ở chế độ tối để đủ tương phản */
+
+/* ===== Tinh chỉnh 11/12: thanh tab đang mở kiểu mới + sidebar dễ nhìn hơn (chỉ khi dùng menu gọn) ===== */
+.app-shell.nav-compact .app-topbar { background: color-mix(in srgb, var(--c-text) 4%, var(--c-bg)); box-shadow: none; border-bottom: 1px solid var(--c-border); padding-left: 16px; }
+.app-shell.nav-compact .otabs { gap: 6px; padding: 10px 2px; }
+.app-shell.nav-compact .otab { height: 38px; padding: 0 6px 0 5px; border-radius: 11px; border-color: transparent; background: transparent; color: var(--c-muted); font-size: 14px; font-weight: 500; box-shadow: none; }
+.app-shell.nav-compact .otab:hover { background: color-mix(in srgb, var(--c-text) 6%, transparent); border-color: transparent; color: var(--c-text); }
+.app-shell.nav-compact .otab.on { background: var(--c-surface); border-color: var(--c-border); color: var(--c-text); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 8px 16px -10px color-mix(in srgb, var(--c-primary) 55%, transparent); }
+.app-shell.nav-compact .otab-ico { width: 26px; height: 26px; border-radius: 8px; font-size: 14px; background: color-mix(in srgb, var(--c-text) 7%, transparent); color: var(--c-muted); }
+.app-shell.nav-compact .otab:hover .otab-ico { color: var(--c-primary); background: var(--c-tint-strong); }
+.app-shell.nav-compact .otab.on .otab-ico { background: var(--c-primary); color: #fff; }
+.app-shell.nav-compact .otab.on .otab-x:hover { background: var(--c-tint-strong); }
+[data-theme='dark'] .app-shell.nav-compact .otab.on { color: var(--c-text); }
+/* sidebar: nền trắng rõ hơn, icon và chữ đậm hơn */
+.nvc-root { background: var(--c-surface); }
+.nvc-ico { background: color-mix(in srgb, var(--c-text) 8%, transparent); color: color-mix(in srgb, var(--c-text) 72%, var(--c-surface)); }
+.nvc-lab { color: color-mix(in srgb, var(--c-text) 62%, var(--c-surface)); }
+.nvc-link { font-size: 14px; }
+.nvc-sub .nvc-link, .nvc-pin .nvc-link { font-size: 13.5px; }
+.nvc-txt { font-weight: 560; }
+.nvc-wsico { background: var(--c-tint-strong); }
+.nvc-body-in { border-left-color: color-mix(in srgb, var(--c-text) 18%, var(--c-surface)); }
+.nvc-star { color: color-mix(in srgb, var(--c-text) 45%, var(--c-surface)); }
+.nvc-search { border-color: color-mix(in srgb, var(--c-text) 18%, var(--c-surface)); color: color-mix(in srgb, var(--c-text) 62%, var(--c-surface)); }
+.nvc-sub .nvc-txt, .nvc-pin .nvc-txt, .nvc-gh .nvc-txt, .nvc-ws-row .nvc-txt { display: block; }   /* tên dài hiện dấu … thay vì bị cắt cụt */
+
+/* ===== 11/12: mục Ghim đóng/mở + nền sidebar (gradient tĩnh, chỉ vẽ một lần nên không tốn máy) ===== */
+.nvc-lab-btn { width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; border-radius: 10px; font-family: inherit; }
+.nvc-lab-btn:hover { background: color-mix(in srgb, var(--c-primary) 7%, transparent); }
+.nvc-lab-btn .nvc-caret { font-size: 9px; }
+.nvc-pinsec.open .nvc-caret { transform: rotate(90deg); }
+.nvc-pinsec .nvc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s cubic-bezier(.4, 0, .2, 1); }
+.nvc-pinsec.open .nvc-body { grid-template-rows: 1fr; }
+.nvc-pin-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.nvc-pinsec:not(.open) .nvc-pin-in { visibility: hidden; transition: visibility 0s .26s; }
+.nvc-pin-in .nvc-hint { margin-top: 2px; }
+.nvc-root {
+  background:
+    radial-gradient(130% 42% at 0% 0%, color-mix(in srgb, var(--c-primary) 13%, transparent) 0%, transparent 70%),
+    radial-gradient(120% 34% at 100% 100%, color-mix(in srgb, var(--c-accent) 11%, transparent) 0%, transparent 72%),
+    linear-gradient(180deg, var(--c-surface) 0%, color-mix(in srgb, var(--c-primary) 3%, var(--c-surface)) 100%);
+}
+.nvc-root::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(180deg, var(--c-primary), var(--c-accent) 55%, transparent); opacity: .85; pointer-events: none; }
+.nvc-search { background: color-mix(in srgb, var(--c-surface) 88%, transparent); }
+.nvc-foot { border-top-color: color-mix(in srgb, var(--c-primary) 14%, var(--c-border)); }
+.nvc-logo { box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--c-primary) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .nvc-pinsec .nvc-body { transition: none; } }
+
+/* ===== 11/12: thu gọn / mở rộng mượt: cột đổi rộng có chuyển động, nội dung thanh mờ dần vào ===== */
+@media (min-width: 768px) {
+  .app-shell.nav-compact { transition: grid-template-columns .22s cubic-bezier(.32, .72, 0, 1); }
+  .app-shell.nav-compact .app-main { contain: layout style; }   /* trang bên phải chỉ tính lại bên trong nó, không kéo theo thanh menu và thanh tab */
+}
+.nvc-root > * { animation: nvc-in-soft .24s ease both; }
+.nvc-root > .nvc-scroll { animation-delay: .04s; }
+@keyframes nvc-in-soft { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+.nvc-col > * { animation-name: nvc-fade; }
+@media (prefers-reduced-motion: reduce) { .app-shell.nav-compact { transition: none; } .nvc-root > * { animation: none; } }
+
+/* ===== 11/12: ghim tab đang mở (tab ghim đứng đầu, chỉ còn icon, không có nút đóng) ===== */
+.otab-pin { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: inherit; font-size: 12px; display: none; place-items: center; cursor: pointer; opacity: .5; transition: opacity .15s, background-color .15s; }
+.otab:hover .otab-pin, .otab-pin:focus-visible { display: grid; }
+.otab-pin:hover { opacity: 1; background: var(--c-tint-strong); }
+.otab.on .otab-pin:hover { background: rgba(255, 255, 255, .22); }
+.app-shell.nav-compact .otab.on .otab-pin:hover { background: var(--c-tint-strong); }
+.otab.pinned { padding: 0 5px; }
+.otab.pinned .otab-pin { position: absolute; top: -5px; right: -5px; width: 17px; height: 17px; border-radius: 50%; font-size: 9px; opacity: 1; background: var(--c-primary); color: #fff; border: 2px solid var(--c-surface); box-sizing: content-box; }
+.otab.pinned .otab-pin:hover { background: var(--c-deep); }
+.otab.pinned:not(:hover):not(:focus-within) .otab-pin { display: none; }   /* tab ghim chỉ lộ nút bỏ ghim khi rê chuột */
+.otab.pin-last { margin-right: 8px; }
+.otab.pin-last::after { content: ''; position: absolute; right: -8px; top: 9px; bottom: 9px; width: 1px; background: var(--c-border); pointer-events: none; }
+.otab.pinned .otab-ico { background: var(--c-tint-strong); color: var(--c-primary); }
+.app-shell.nav-compact .otab.pinned.on .otab-ico { background: var(--c-primary); color: #fff; }
+@media (hover: none) { .otab-pin { display: grid; } }
+
+/* ===== 11/12: đầu sidebar dạng thẻ thương hiệu + thanh trên cùng gọn đẹp (chỉ khi dùng menu gọn) ===== */
+.nvc-head { gap: 11px; padding: 8px 8px 8px 8px; margin-bottom: 6px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--c-primary) 16%, var(--c-border)); background: linear-gradient(135deg, color-mix(in srgb, var(--c-primary) 11%, var(--c-surface)) 0%, color-mix(in srgb, var(--c-accent) 8%, var(--c-surface)) 100%); }
+.nvc-logo { width: 44px; height: 44px; border-radius: 14px; padding: 6px; border-color: transparent; }
+.nvc-brand { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.nvc-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 750; line-height: 1.2; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvc-tag { font-size: 11.5px; line-height: 1.2; color: color-mix(in srgb, var(--c-text) 60%, var(--c-surface)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nvc-head .nvc-iconbtn { width: 32px; height: 32px; border-radius: 10px; font-size: 16px; background: color-mix(in srgb, var(--c-surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--c-text) 10%, transparent); }
+.nvc-col .nvc-head { padding: 6px; margin-bottom: 2px; border-radius: 16px; width: 56px; align-items: center; }
+.nvc-col .nvc-logo { width: 42px; height: 42px; }
+.app-shell.nav-compact .app-topbar { padding-right: 14px; }
+.app-shell.nav-compact .topbar-actions { border-left: 0; gap: 6px; padding-left: 4px; }
+.app-shell.nav-compact .topbar-btn { width: 40px; height: 40px; border-radius: 12px; background: var(--c-surface); border: 1px solid var(--c-border); box-shadow: var(--shadow-sm); font-size: 18px; transition: border-color .15s, color .15s, box-shadow .15s; }
+.app-shell.nav-compact .topbar-btn:hover { background: var(--c-surface); border-color: var(--c-primary); color: var(--c-primary); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--c-primary) 60%, transparent); }
+.app-shell.nav-compact .otabs-count { background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-muted); font-weight: 600; }
+
+/* ===== 11/12 (làm lại): thanh trên cùng nền trắng, tab gạch chân; thay các luật tab / nút kiểu ô ở trên (chỉ khi dùng menu gọn) ===== */
+.app-shell.nav-compact .app-topbar { background: var(--c-surface); border-bottom: 1px solid var(--c-border); box-shadow: none; padding: 0 12px 0 12px; }
+.app-shell.nav-compact .otabs-wrap { gap: 6px; }
+.app-shell.nav-compact .otabs { gap: 2px; padding: 0 2px; align-items: stretch; }
+.app-shell.nav-compact .otab { height: auto; min-height: 0; padding: 0 10px 0 8px; gap: 8px; border: 0; border-radius: 10px 10px 0 0; background: transparent; color: var(--c-muted); font-size: 14px; font-weight: 500; box-shadow: none; }
+.app-shell.nav-compact .otab:hover { background: var(--c-tint); color: var(--c-text); border: 0; }
+.app-shell.nav-compact .otab.on { background: linear-gradient(180deg, transparent 0%, var(--c-tint) 100%); color: var(--c-primary); font-weight: 650; box-shadow: inset 0 -3px 0 var(--c-primary); border: 0; }
+[data-theme='dark'] .app-shell.nav-compact .otab.on { color: var(--nvc-hi, #8FD6A8); }
+.app-shell.nav-compact .otab-ico { width: 26px; height: 26px; border-radius: 8px; font-size: 14px; background: color-mix(in srgb, var(--c-text) 6%, transparent); color: var(--c-muted); }
+.app-shell.nav-compact .otab.on .otab-ico { background: var(--c-primary); color: #fff; }
+.app-shell.nav-compact .otab:hover .otab-ico { background: var(--c-tint-strong); color: var(--c-primary); }
+.app-shell.nav-compact .otab.on .otab-x:hover, .app-shell.nav-compact .otab.on .otab-pin:hover { background: var(--c-tint-strong); }
+.app-shell.nav-compact .otab.pinned { padding: 0 8px; }
+.app-shell.nav-compact .otab.pin-last::after { top: 14px; bottom: 14px; }
+.app-shell.nav-compact .otabs-count { background: var(--c-tint); border: 0; color: var(--c-primary); font-weight: 700; }
+.app-shell.nav-compact .topbar-actions { border-left: 1px solid var(--c-border); gap: 4px; padding-left: 10px; margin-left: 6px; }
+.app-shell.nav-compact .topbar-btn { width: 40px; height: 40px; border-radius: 12px; background: transparent; border: 0; box-shadow: none; font-size: 19px; color: var(--c-muted); }
+.app-shell.nav-compact .topbar-btn:hover { background: var(--c-tint); color: var(--c-primary); box-shadow: none; }
+.app-shell.nav-compact .otabs-wrap { align-self: stretch; }
+.app-shell.nav-compact .otabs { align-self: stretch; }
+.app-shell.nav-compact .otab { align-self: stretch; }
+
+/* ===== 11/12: Gần đây, kéo thả ghim, phím Alt+số, ô tìm lọc ngay, kéo mép đổi độ rộng ===== */
+.nvc-search { cursor: text; }
+.nvc-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--c-text); }
+.nvc-search input::placeholder { color: color-mix(in srgb, var(--c-text) 55%, var(--c-surface)); }
+.nvc-search:focus-within { border-color: var(--c-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-primary) 18%, transparent); }
+.nvc-clear { border: 0; background: transparent; padding: 2px; color: var(--c-muted); cursor: pointer; font-size: 14px; display: grid; place-items: center; border-radius: 50%; }
+.nvc-clear:hover { color: var(--c-text); }
+.nvc-recent .nvc-link, .nvc-res .nvc-link { padding: 5px 8px; font-size: 13.5px; gap: 9px; }
+.nvc-recent .nvc-ico, .nvc-res .nvc-ico { width: 24px; height: 24px; border-radius: 8px; font-size: 13px; }
+.nvc-res .nvc-t2 { display: block; }
+.nvc-pin { cursor: grab; }
+.nvc-pin.dragging { opacity: .45; }
+.nvc-pin.over { box-shadow: 0 -2px 0 0 var(--c-primary); }
+.nvc-key { flex: none; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px; display: none; place-items: center; font: 600 10.5px inherit; font-family: inherit; color: var(--c-muted); background: color-mix(in srgb, var(--c-text) 7%, transparent); border: 0; }
+.nvc-pin:hover .nvc-key, .nvc-pin:focus-within .nvc-key { display: grid; }
+.nvc-row.on:not(.sec) .nvc-key { color: #fff; background: rgba(255, 255, 255, .22); }
+.nvc-resize { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 6; touch-action: none; }
+.nvc-resize::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 3px; background: var(--c-primary); opacity: 0; transition: opacity .15s; }
+.nvc-resize:hover::after, .nvc-resize:focus-visible::after, .app-shell.nvc-resizing .nvc-resize::after { opacity: .55; }
+.nvc-resize:focus-visible { outline: none; }
+.app-shell.nvc-resizing { transition: none !important; user-select: none; cursor: col-resize; }
+.app-shell.nvc-resizing * { cursor: col-resize !important; }
+
+/* ===== 11/12: thanh tab kiểu trình duyệt: thấp hơn, tab ghim vẫn hiện chữ, có thanh cuộn ngang ===== */
+.app-shell.nav-compact { --topbar-h: 42px; }
+.app-shell.nav-compact .app-topbar { background: color-mix(in srgb, var(--c-text) 7%, var(--c-bg)); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--c-border); padding: 0 8px 0 8px; gap: 4px; }
+.app-shell.nav-compact .otabs-wrap { gap: 6px; }
+.app-shell.nav-compact .otabs-count { min-width: 22px; height: 22px; font-size: 11.5px; align-self: center; }
+.app-shell.nav-compact .otabs { gap: 0; padding: 6px 0 0; align-items: stretch; scrollbar-width: auto; -webkit-mask-image: none; mask-image: none; }
+.app-shell.nav-compact .otabs::-webkit-scrollbar { display: block; height: 9px; }
+.app-shell.nav-compact .otabs::-webkit-scrollbar-track { background: transparent; }
+.app-shell.nav-compact .otabs::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--c-text) 28%, transparent); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
+.app-shell.nav-compact .otabs::-webkit-scrollbar-thumb:hover { background: var(--c-primary); background-clip: padding-box; }
+@supports not selector(::-webkit-scrollbar) { .app-shell.nav-compact .otabs { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-text) 30%, transparent) transparent; } }
+.app-shell.nav-compact .otab { position: relative; min-width: 96px; max-width: 220px; padding: 0 6px 0 10px; gap: 7px; border-radius: 9px 9px 0 0; background: transparent; box-shadow: none; font-size: 13.5px; font-weight: 500; color: var(--c-muted); }
+.app-shell.nav-compact .otab::before { content: ''; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 1px; background: var(--c-border); pointer-events: none; transition: opacity .12s; }
+.app-shell.nav-compact .otab:first-child::before, .app-shell.nav-compact .otab.on::before, .app-shell.nav-compact .otab.on + .otab::before, .app-shell.nav-compact .otab:hover::before, .app-shell.nav-compact .otab:hover + .otab::before { opacity: 0; }
+.app-shell.nav-compact .otab:hover { background: color-mix(in srgb, var(--c-text) 8%, transparent); color: var(--c-text); }
+.app-shell.nav-compact .otab.on { background: var(--c-bg); color: var(--c-text); font-weight: 600; box-shadow: inset 0 2px 0 var(--c-primary); }
+[data-theme='dark'] .app-shell.nav-compact .otab.on { color: var(--c-text); }
+.app-shell.nav-compact .otab-ico { width: 18px; height: 18px; border-radius: 0; background: none !important; font-size: 15px; color: var(--c-muted); }
+.app-shell.nav-compact .otab.on .otab-ico { background: none !important; color: var(--c-primary); }
+.app-shell.nav-compact .otab:hover .otab-ico { background: none !important; color: var(--c-primary); }
+.app-shell.nav-compact .otab-x { width: 20px; height: 20px; border-radius: 50%; font-size: 10px; }
+.app-shell.nav-compact .otab-x:hover { background: color-mix(in srgb, var(--c-text) 14%, transparent); }
+.app-shell.nav-compact .otab-pin { width: 20px; height: 20px; border-radius: 50%; font-size: 11px; }
+.app-shell.nav-compact .otab.pinned { padding: 0 6px 0 10px; }
+.app-shell.nav-compact .otab.pinned .otab-pin, .app-shell.nav-compact .otab.pinned:not(:hover):not(:focus-within) .otab-pin { position: static; display: grid; width: 20px; height: 20px; border: 0; box-sizing: border-box; background: transparent; color: var(--c-primary); font-size: 11px; opacity: 1; }
+.app-shell.nav-compact .otab.pinned .otab-pin:hover { background: color-mix(in srgb, var(--c-text) 14%, transparent); }
+.app-shell.nav-compact .otab.pinned .otab-ico { background: none; }
+.app-shell.nav-compact .otab.pin-last { margin-right: 6px; }
+.app-shell.nav-compact .otab.pin-last::after { display: none; }
+.app-shell.nav-compact .topbar-actions { align-self: center; display: flex; gap: 2px; }
+.app-shell.nav-compact .topbar-btn { width: 32px; height: 32px; border-radius: 9px; font-size: 17px; }
+
+.app-shell.nav-compact { --topbar-h: 44px; }
+.app-shell.nav-compact .otabs { padding: 0; }
+.app-shell.nav-compact .otabs::-webkit-scrollbar { height: 6px; }
+.app-shell.nav-compact .otabs::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.app-shell.nav-compact .otabs::-webkit-scrollbar-thumb { border: 0; }
+.app-shell.nav-compact .otab { height: 34px; align-self: flex-end; }
+.app-shell.nav-compact .otabs { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-text) 32%, transparent) transparent; }
+.app-shell.nav-compact .otab { height: 32px; }
+
+/* ===== 11/12 (v3): thanh tab thiết kế lại: cao 52px, tab to rõ, mũi tên cuộn thay thanh cuộn ===== */
+.app-shell.nav-compact { --topbar-h: 52px; }
+.app-shell.nav-compact .app-topbar { padding: 0 14px 0 12px; gap: 8px; background: color-mix(in srgb, var(--c-text) 6%, var(--c-bg)); }
+.app-shell.nav-compact .otabs-wrap { gap: 6px; align-items: flex-end; }
+.app-shell.nav-compact .otabs-count { align-self: center; min-width: 26px; height: 26px; font-size: 12.5px; }
+.app-shell.nav-compact .otabs { scrollbar-width: none; padding: 8px 0 0; gap: 2px; align-items: flex-end; }
+.app-shell.nav-compact .otabs::-webkit-scrollbar { display: none; }
+.app-shell.nav-compact .otab { height: 44px; min-width: 128px; max-width: 250px; padding: 0 10px 0 12px; gap: 9px; font-size: 14.5px; border-radius: 12px 12px 0 0; align-self: flex-end; }
+.app-shell.nav-compact .otab::before { top: 13px; bottom: 13px; }
+.app-shell.nav-compact .otab.on { background: var(--c-surface); box-shadow: inset 0 3px 0 var(--c-primary), 0 -6px 14px -10px rgba(16, 24, 40, .35); }
+.app-shell.nav-compact .otab-ico { width: 26px; height: 26px; border-radius: 8px; font-size: 15px; background: color-mix(in srgb, var(--c-text) 7%, transparent) !important; }
+.app-shell.nav-compact .otab.on .otab-ico { background: var(--c-primary) !important; color: #fff; }
+.app-shell.nav-compact .otab:hover .otab-ico { background: var(--c-tint-strong) !important; }
+.app-shell.nav-compact .otab-x, .app-shell.nav-compact .otab-pin, .app-shell.nav-compact .otab.pinned .otab-pin, .app-shell.nav-compact .otab.pinned:not(:hover):not(:focus-within) .otab-pin { width: 22px; height: 22px; }
+.app-shell.nav-compact .topbar-btn { width: 38px; height: 38px; border-radius: 11px; font-size: 19px; }
+.app-shell.nav-compact .topbar-actions { align-self: center; }
+.otabs-nav { flex: none; align-self: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--c-border); background: var(--c-surface); color: var(--c-muted); font-size: 12px; display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow-sm); transition: color .15s, border-color .15s; }
+.otabs-nav[hidden] { display: none; }
+.otabs-nav:hover { color: var(--c-primary); border-color: var(--c-primary); }
+.app-shell:not(.nav-compact) .otabs-nav { display: none; }
+
+.nvc-rm { font-size: 11px; }
+.nvc-rm:hover { color: #D92D20; transform: none; }
+.nvc-recent:hover .nvc-rm, .nvc-rm:focus-visible { opacity: 1; }
+
+/* ===== 11/12: cải tiến UI tổng: độ dày hàng bảng, thanh tab dưới điện thoại, focus, giảm chuyển động, vùng chạm ===== */
+/* Độ dày hàng bảng: bật ở Cài đặt (công tắc "Bảng gọn"), ghi vào <html data-density="compact"> */
+:root[data-density='compact'] .data-table .ant-table-tbody > tr.ant-table-row > td { padding-block: 6px; }
+:root[data-density='compact'] .data-table .ant-table-thead > tr > th { padding-block: 8px; }
+:root[data-density='compact'] .data-table .ant-table-tbody > tr.ant-table-row > td, :root[data-density='compact'] .data-table .ant-table-thead > tr > th { font-size: 13px; }
+/* Vòng focus rõ cho bàn phím (không hiện khi bấm chuột) */
+:where(a, button, [role='button'], [role='tab'], [tabindex]):focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+/* Người dùng bật "giảm chuyển động" của hệ điều hành: bỏ hoạt ảnh/chuyển tiếp trang trí */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+/* Thiết bị cảm ứng: vùng chạm tối thiểu 44px cho nút và dòng bấm được */
+@media (pointer: coarse) {
+  .ant-btn:not(.ant-btn-sm):not(.ant-btn-icon-only) { min-height: 44px; }
+  .ant-btn-icon-only:not(.ant-btn-sm) { min-width: 44px; min-height: 44px; }
+  .ant-select-single .ant-select-selector, .ant-input, .ant-picker { min-height: 44px; }
+  .side-item, .nvc-link { min-height: 44px; }
+  .topbar-btn { min-width: 44px; min-height: 44px; }
+}
+/* Thanh điều hướng dưới cùng (chỉ điện thoại) */
+.app-tabbar { display: none; }
+@media (max-width: 767px) {
+  .app-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--c-surface); border-top: 1px solid var(--c-border); box-shadow: 0 -4px 14px -8px rgba(16, 24, 40, .25); padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); gap: 2px; }
+  .app-tabbar button { flex: 1; min-width: 0; min-height: 52px; border: 0; background: transparent; color: var(--c-muted); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; transition: color .15s, background-color .15s; }
+  .app-tabbar button .anticon { font-size: 20px; }
+  .app-tabbar button span:not(.anticon) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-tabbar button.on { color: var(--c-primary); background: var(--c-tint); font-weight: 650; }
+  .app-main { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+}
+@media print { .app-tabbar { display: none !important; } }
+@media (max-width: 767px) { .qa-pop.min { inset: auto 14px calc(76px + env(safe-area-inset-bottom)) auto; } }
+@media (max-width: 767px) { .app-shell.nav-compact .nvc-root { display: none; } }
+
+/* Hộp tìm nhanh Ctrl+K: nhãn nhóm "Gần đây" */
+.cp-label { padding: 6px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c-muted); }
+.cp-off { color: var(--c-muted); font-weight: 400; }
+.cp-hint { padding: 6px 12px 2px; font-size: 12px; color: var(--c-muted); }
+
+/* ===== 11/12: chữ đọc rõ trên màu chủ đạo (dịp lễ, chế độ tối), khung chờ bảng ===== */
+:root { --c-on-primary: #fff; --c-primary-text: var(--c-primary); }
+.nvc-root { --nvc-hi: var(--c-primary-text); }
+.nvc-row.on:not(.sec) .nvc-link { color: var(--c-on-primary); }
+.nvc-row.on:not(.sec) .nvc-t2, .nvc-row.on:not(.sec) .nvc-star { color: color-mix(in srgb, var(--c-on-primary) 82%, transparent); }
+.nvc-row.on:not(.sec) .nvc-ico, .nvc-row.on:not(.sec) .nvc-wsico { background: color-mix(in srgb, var(--c-on-primary) 20%, transparent); color: var(--c-on-primary); }
+.nvc-row.on:not(.sec) .nvc-key { color: var(--c-on-primary); background: color-mix(in srgb, var(--c-on-primary) 22%, transparent); }
+.nvc-grp.cur .nvc-wsico, .nvc-ws-ico.on, .app-shell.nav-compact .otab.on .otab-ico, .app-shell.nav-compact .otab.pinned.on .otab-ico { color: var(--c-on-primary) !important; }
+.otab.pinned .otab-pin { color: var(--c-on-primary); }
+.app-tabbar button.on { color: var(--c-primary-text); }
+.app-shell.nav-compact .otab.on .otab-ico { color: var(--c-on-primary); }
+/* Khung chờ bảng: chỉ đổi độ mờ (không đo lại bố cục) */
+.dt-skel { padding: 14px 20px 20px; display: grid; gap: 10px; }
+.dt-skel-head, .dt-skel-row { display: block; border-radius: 8px; background: color-mix(in srgb, var(--c-text) 9%, transparent); animation: dtPulse 1.3s ease-in-out infinite; }
+.dt-skel-head { height: 36px; background: color-mix(in srgb, var(--c-text) 14%, transparent); }
+.dt-skel-row { height: 28px; }
+@keyframes dtPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .dt-skel-head, .dt-skel-row { animation: none; } }
+[data-theme='dark'][data-occasion] .nvc-root { --nvc-hi: var(--c-primary-text); }
+
+/* ===== 11/12 (v4): tab rộng cố định, nút ghim và đóng luôn hiện (không đổi kích thước khi rê chuột) ===== */
+.app-shell.nav-compact .otab { flex: none; width: 200px; min-width: 200px; max-width: 200px; padding: 0 6px 0 12px; gap: 8px; }
+.app-shell.nav-compact .otab-txt { flex: 1; min-width: 0; text-align: left; }
+.app-shell.nav-compact .otab .otab-pin, .app-shell.nav-compact .otab:not(:hover):not(:focus-within) .otab-pin { display: grid; position: static; width: 24px; height: 24px; flex: none; border: 0; box-sizing: border-box; border-radius: 50%; background: transparent; color: var(--c-muted); font-size: 12px; opacity: .55; }
+.app-shell.nav-compact .otab:hover .otab-pin, .app-shell.nav-compact .otab.on .otab-pin { opacity: 1; }
+.app-shell.nav-compact .otab .otab-pin:hover { background: color-mix(in srgb, var(--c-text) 14%, transparent); color: var(--c-primary-text); }
+.app-shell.nav-compact .otab.pinned .otab-pin, .app-shell.nav-compact .otab.pinned:not(:hover):not(:focus-within) .otab-pin { color: var(--c-primary-text); opacity: 1; }
+.app-shell.nav-compact .otab-x { display: grid; flex: none; width: 24px; height: 24px; opacity: .55; }
+.app-shell.nav-compact .otab:hover .otab-x, .app-shell.nav-compact .otab.on .otab-x { opacity: 1; }
+/* Tab ghim không có nút đóng: chừa chỗ để nút ghim thẳng hàng với các tab khác */
+.app-shell.nav-compact .otab.pinned::after { content: ''; flex: none; width: 24px; }
+.app-shell.nav-compact .otab { width: 228px; min-width: 228px; max-width: 228px; }
+
+/* ===== 11/12 (v5): nhãn phân vùng Ghim / Gần đây / Phân hệ nổi rõ ===== */
+.nvc-root .nvc-lab { margin: 14px 2px 6px; padding: 7px 10px 7px 12px; font-size: 11.5px; font-weight: 800; letter-spacing: .09em; color: var(--c-primary-text); background: linear-gradient(90deg, var(--c-tint-strong), transparent 92%); border-left: 3px solid var(--c-primary); border-radius: 2px 10px 10px 2px; }
+.nvc-root .nvc-lab:first-of-type { margin-top: 6px; }
+.nvc-root .nvc-lab-btn { width: calc(100% - 4px); }
+.nvc-root .nvc-lab-btn:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--c-primary) 26%, transparent), transparent 92%); }
+.nvc-root .nvc-lab .nvc-caret { color: var(--c-primary-text); }
+.nvc-root .nvc-lab-n { background: var(--c-primary); color: var(--c-on-primary); }
+.nvc-root .nvc-pinsec + .nvc-lab, .nvc-root .nvc-recent + .nvc-lab { margin-top: 18px; }
+
+/* ===== 11/12: menu gọn trong ngăn kéo điện thoại ===== */
+.nvc-root.nvc-drawer { grid-area: auto; width: 100%; height: 100%; min-height: 0; border-radius: 0; }
+.nvc-root.nvc-drawer .nvc-resize { display: none; }
+
+/* Gợi ý đơn soạn sẵn cho Staff trở lên (RequestSuggestCard, trang chủ) */
+.rsg-card { margin-bottom: 14px; border-color: #fcd34d; background: linear-gradient(180deg, #fffbeb, #fff); }
+.rsg-card .rsg-hint { font-size: 12.5px; color: #6b7280; margin-bottom: 8px; }
+.rsg-card .rsg-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 0; border-top: 1px dashed #fde68a; }
+.rsg-card .rsg-row .rsg-why { flex: 1 1 200px; min-width: 0; color: #374151; }
+
+/* Tab Đơn đã tạo: đơn đánh dấu "không còn sử dụng" mờ đi */
+.eva-not-used-row > td { opacity: .55; }
+.eva-not-used-row > td:nth-last-child(2) { opacity: 1; }

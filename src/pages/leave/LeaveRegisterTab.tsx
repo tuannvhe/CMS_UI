@@ -39,13 +39,16 @@ export default function LeaveRegisterTab() {
   const msg = useToast()
   const { user } = useAuth()
 
+  const [initParams] = useSearchParams()
   const [department, setDepartment] = useState<string>()
   const [checked, setChecked] = useState<string[]>([])
-  const [manual, setManual] = useState('')
+  const [manual, setManual] = useState(initParams.get('employee') ?? '')
   const [filter, setFilter] = useState('')
   const dFilter = useDebouncedValue(filter)   // gõ xong mới lọc, không lọc lại sau mỗi phím
-  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
-  const [totalDays, setTotalDays] = useState<number | null>(null)
+  const sgDate = initParams.get('date') && dayjs(initParams.get('date')).isValid() ? dayjs(initParams.get('date')) : null   // mở từ "Gợi ý đơn": điền sẵn ngày nghỉ và người đăng ký
+  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(sgDate ? [sgDate, sgDate] : null)
+  const [totalDays, setTotalDays] = useState<number | null>(sgDate ? 1 : null)
+  const [offDays, setOffDays] = useState<string[]>([])
   const [shift, setShift] = useState<string>()
   const [timeIn, setTimeIn] = useState<string>()
   const [timeOut, setTimeOut] = useState<string>()
@@ -193,7 +196,11 @@ export default function LeaveRegisterTab() {
 
   const onDepartment = (v: string) => { setDepartment(v); setChecked([]); setAp({}); setFilter('') }
   const onRange = (v: [Dayjs | null, Dayjs | null] | null) => {
-    if (v?.[0] && v?.[1]) { setRange([v[0], v[1]]); setTotalDays(v[1].diff(v[0], 'day') + 1) } else setRange(null)
+    if (v?.[0] && v?.[1]) {
+      setRange([v[0], v[1]]); setTotalDays(v[1].diff(v[0], 'day') + 1); setOffDays([])
+      // Tự trừ Chủ nhật / lễ theo lịch nghỉ công ty; người dùng vẫn sửa được số ngày.
+      leave.days(fmtDate(v[0]), fmtDate(v[1])).then((r) => { if (r.days > 0) setTotalDays(r.days); setOffDays(r.offDays) }).catch(() => undefined)
+    } else { setRange(null); setOffDays([]) }
   }
   const timeOptions = (list?: string[]) => (list ?? []).map((x) => ({ value: x, label: x }))
   const full: React.CSSProperties = { width: '100%' }
@@ -280,6 +287,7 @@ export default function LeaveRegisterTab() {
                     options={(shifts.data ?? []).map((s) => ({ value: s.value, label: s.label }))} />
                 </Space.Compact>
                 <Typography.Text type="secondary" style={{ fontSize: 12, marginTop: -6 }}>{t('leave.totalDaysHint')}</Typography.Text>
+                {offDays.length > 0 && <Typography.Text type="success" style={{ fontSize: 12 }}>{t('leave.offDaysSkipped', { n: offDays.length, list: offDays.map((d) => dayjs(d).format('DD/MM')).join(', ') })}</Typography.Text>}
                 <Space.Compact style={full}>
                   <Select style={{ width: '50%' }} showSearch filterOption={foldFilter()} placeholder={t('leave.timeFrom')} value={timeIn} onChange={setTimeIn} disabled={!shift} options={timeOptions(times.data?.start)} />
                   <Select style={{ width: '50%' }} showSearch filterOption={foldFilter()} placeholder={t('leave.timeTo')} value={timeOut} onChange={setTimeOut} disabled={!shift} options={timeOptions(times.data?.end)} />

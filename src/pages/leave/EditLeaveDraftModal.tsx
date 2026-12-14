@@ -77,7 +77,7 @@ export function EditLeaveDraftModal({ row, onClose }: { row: LeaveDraftRow | nul
             { key: 'd', label: t('att.dept'), children: row?.department },
           ]} />
           <DatePicker.RangePicker style={full} format="DD/MM/YYYY" value={range}
-            onChange={(v) => { if (v?.[0] && v?.[1]) { setRange([v[0], v[1]]); setTotalDays(v[1].diff(v[0], 'day') + 1) } }} allowClear={false} />
+            onChange={(v) => { if (v?.[0] && v?.[1]) { setRange([v[0], v[1]]); setTotalDays(v[1].diff(v[0], 'day') + 1); leave.days(v[0].format('YYYY-MM-DD'), v[1].format('YYYY-MM-DD')).then((r) => { if (r.days > 0) setTotalDays(r.days) }).catch(() => undefined) } }} allowClear={false} />
           <Space.Compact style={full}>
             <InputNumber style={{ width: '60%' }} min={0.5} max={MAX_LEAVE_DAYS} step={0.5} value={totalDays} onChange={setTotalDays} addonBefore={t('leave.totalDays')} status={totalDays != null && !daysOk ? 'error' : undefined} />
             <Select style={{ width: '40%' }} placeholder={t('att.shift')} value={shift} loading={shifts.isLoading}

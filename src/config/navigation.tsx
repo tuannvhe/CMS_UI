@@ -61,6 +61,7 @@ export const WORKSPACES: Workspace[] = [
       { key: 'attendance', path: '/attendance', labelKey: 'nav.attendance', descKey: 'nav.attendanceDesc', icon: <ClockCircleOutlined /> },
       { key: 'factoryAttendance', path: '/attendance/factory', labelKey: 'nav.factoryAttendance', descKey: 'nav.factoryAttendanceDesc', icon: <TeamOutlined />, adminOnly: true },
       { key: 'facialDiff', path: '/attendance/facial-diff', labelKey: 'nav.facialDiff', descKey: 'nav.facialDiffDesc', icon: <DiffOutlined />, adminOnly: true },
+      { key: 'lateEarlyStats', path: '/attendance/late-early-stats', labelKey: 'nav.lateEarlyStats', descKey: 'nav.lateEarlyStatsDesc', icon: <ClockCircleOutlined />, adminOnly: true },
       { key: 'attendanceScoped', path: '/attendance/scoped', labelKey: 'nav.attendanceScoped', descKey: 'nav.attendanceScopedDesc', icon: <EyeOutlined />, adminOnly: true, notAdmin: true },
       { key: 'complaints', path: '/attendance/complaints', labelKey: 'nav.complaints', descKey: 'nav.complaintsDesc', icon: <MessageOutlined /> },
       { key: 'complaintsManage', path: '/attendance/complaints/manage', labelKey: 'nav.complaintsManage', descKey: 'nav.complaintsManageDesc', icon: <MessageOutlined />, adminOnly: true },
@@ -113,6 +114,7 @@ export const WORKSPACES: Workspace[] = [
       { key: 'approvalGoOut', path: '/approvals/goout', labelKey: 'nav.approvalGoOut', descKey: 'nav.approvalGoOutDesc', icon: <LogoutOutlined /> },
       { key: 'approvalLate', path: '/approvals/late', labelKey: 'nav.approvalLate', descKey: 'nav.approvalLateDesc', icon: <ClockCircleOutlined /> },
       { key: 'approvalEarly', path: '/approvals/early', labelKey: 'nav.approvalEarly', descKey: 'nav.approvalEarlyDesc', icon: <RollbackOutlined /> },
+      { key: 'approvalHySupport', path: '/approvals/hy-support', labelKey: 'nav.approvalHySupport', descKey: 'nav.approvalHySupportDesc', icon: <CarOutlined /> },
       { key: 'delegation', path: '/approvals/delegation', labelKey: 'nav.delegation', descKey: 'nav.delegationDesc', icon: <UserSwitchOutlined /> },
       { key: 'backlog', path: '/requests/backlog', labelKey: 'nav.backlog', descKey: 'nav.backlogDesc', icon: <HourglassOutlined />, adminOnly: true },
       { key: 'otOverlaps', path: '/requests/ot-overlaps', labelKey: 'nav.otOverlaps', descKey: 'nav.otOverlapsDesc', icon: <BlockOutlined />, adminOnly: true },
@@ -200,7 +202,6 @@ export const WORKSPACES: Workspace[] = [
       { key: 'customsDeclarations', path: '/customs/declarations', labelKey: 'nav.customsDeclarations', descKey: 'nav.customsDeclarationsDesc', icon: <FileSearchOutlined />, adminOnly: true },
       { key: 'customsReconcile', path: '/customs/reconcile', labelKey: 'nav.customsReconcile', descKey: 'nav.customsReconcileDesc', icon: <DiffOutlined />, adminOnly: true },
       { key: 'customsInvoiceAi', path: '/customs/invoice-ai', labelKey: 'nav.customsInvoiceAi', descKey: 'nav.customsInvoiceAiDesc', icon: <RobotOutlined />, adminOnly: true },
-      { key: 'purchaseInvoices', path: '/customs/purchase-invoices', labelKey: 'nav.purchaseInvoices', descKey: 'nav.purchaseInvoicesDesc', icon: <AuditOutlined />, adminOnly: true },
     ],
   },
   {

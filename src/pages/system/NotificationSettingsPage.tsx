@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Card, Skeleton, Switch, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Skeleton, Switch, Tag, Typography } from 'antd'
 import { BellOutlined, MailOutlined, MobileOutlined, TeamOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,11 @@ export default function NotificationSettingsPage() {
   const master = useMutation({ mutationFn: (v: { channel: NoticeChannel; active: boolean }) => noticeSettings.setMaster(v.channel, v.active), onSuccess: () => { message.success(t('line.updated')); refresh() }, onError })
   const setCase = useMutation({ mutationFn: (v: { key: string; channel: NoticeChannel; active: boolean }) => noticeSettings.setCase(v.key, v.channel, v.active), onSuccess: () => { message.success(t('line.updated')); refresh() }, onError })
 
+  const closingTest = useMutation({
+    mutationFn: noticeSettings.testClosingAlert,
+    onSuccess: (r) => (r.sent ? message.success(t('ns.closingTestOk', { missing: r.missing, forms: r.pendingForms, hy: r.hy })) : message.warning(t('ns.closingTestNoMail'))),
+    onError,
+  })
   const [routing, setRouting] = useState<string | null>(null)
   const routeLabel = (key: string) => {
     const r = q.data?.routes?.[key]
@@ -89,6 +94,9 @@ export default function NotificationSettingsPage() {
                           <button type="button" className={`ns-route${q.data?.routes?.[c.key] && q.data.routes[c.key].mode !== 'default' ? ' on' : ''}`} onClick={() => setRouting(c.key)} title={t('ns.route.title')}>
                             <TeamOutlined /> {routeLabel(c.key)}
                           </button>
+                        )}
+                        {c.key === 'attendance.closingAlert' && (
+                          <Button size="small" loading={closingTest.isPending} title={t('ns.closingTestHint')} onClick={() => closingTest.mutate()}>{t('ns.closingTest')}</Button>
                         )}
                       </>
                     ) : <Tag variant="filled">{t('ns.noMail')}</Tag>}

@@ -15,6 +15,8 @@ type ThProps = ThHTMLAttributes<HTMLTableCellElement> & { onResizeWidth?: (w: nu
 /** Ô tiêu đề có tay kéo ở mép phải: kéo để đổi độ rộng cột, bấm đúp để về độ rộng mặc định. */
 function ResizableTh({ onResizeWidth, onResetWidth, children, ...rest }: ThProps) {
   const ref = useRef<HTMLTableCellElement>(null)
+  // Cột ghim (fixed) do antd đặt sticky bằng class: ép position relative sẽ làm ô tiêu đề lệch sang phải bằng độ rộng các cột đứng trước
+  const fixedCell = /ant-table-cell-fix-(left|right|start|end|sticky)/.test(rest.className ?? '')
   if (!onResizeWidth) return <th {...rest}>{children}</th>
   const start = (e: React.PointerEvent<HTMLSpanElement>) => {
     e.preventDefault(); e.stopPropagation()
@@ -30,7 +32,7 @@ function ResizableTh({ onResizeWidth, onResetWidth, children, ...rest }: ThProps
     document.body.classList.add('col-resizing')
   }
   return (
-    <th ref={ref} {...rest} style={{ ...rest.style, position: 'relative' }}>
+    <th ref={ref} {...rest} style={fixedCell ? rest.style : { ...rest.style, position: 'relative' }}>
       {children}
       <span className="col-resize" role="separator" aria-orientation="vertical" onPointerDown={start} onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => { e.stopPropagation(); onResetWidth?.() }} />

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Alert, Button, DatePicker, Form, Modal, Popconfirm, Table, Upload } from 'antd'
-import { DownloadOutlined, FileExcelOutlined, InboxOutlined, InfoCircleOutlined, SolutionOutlined, UserAddOutlined } from '@ant-design/icons'
+import { DownloadOutlined, FileExcelOutlined, InboxOutlined, InfoCircleOutlined, SolutionOutlined, TeamOutlined, UserAddOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { PageBanner } from '../../components/PageBanner'
@@ -9,6 +9,8 @@ import { adminError } from '../../api/userAdmin'
 import { ojt, type OjtCreateResult, type OjtImportResult, type OjtPerson } from '../../api/ojt'
 import { OjtAvatar, PersonSelect, useOjtAvatars } from './OjtCommon'
 import { OjtOverview } from './OjtTeamPage'
+import { OjtOpRulesModal } from './OjtOpRulesModal'
+import { useAuth } from '../../auth/AuthContext'
 
 /** HR: lập kế hoạch OJT cho nhân viên mới (đã có tài khoản CMS), huỷ kế hoạch, cấu hình người duyệt OJT theo bộ phận. */
 export default function OjtManagePage() {
@@ -22,6 +24,8 @@ export default function OjtManagePage() {
   const [picked, setPicked] = useState<OjtPerson | undefined>()
   const [openCreate, setOpenCreate] = useState(false)
   const [openImport, setOpenImport] = useState(false)
+  const [openOpRules, setOpenOpRules] = useState(false)
+  const { user } = useAuth()
   const onError = (e: unknown) => { const { detail, code } = adminError(e); toast.error(t(`ojt.err.${detail || code}`, { defaultValue: t('ojt.err.generic') })) }
   const refresh = () => { qc.invalidateQueries({ queryKey: ['ojt-team'] }) }
 
@@ -42,6 +46,7 @@ export default function OjtManagePage() {
         extra={<div className="ojt-mg-actions">
           <Button size="large" type="primary" ghost icon={<UserAddOutlined />} disabled={ready.data !== true} onClick={() => setOpenCreate(true)}>{t('ojt.create')}</Button>
           <Button size="large" type="primary" ghost icon={<FileExcelOutlined />} disabled={ready.data !== true} onClick={() => setOpenImport(true)}>{t('ojt.importTitle')}</Button>
+          {user?.isAdmin && <Button size="large" type="primary" ghost icon={<TeamOutlined />} onClick={() => setOpenOpRules(true)}>{t('ojt.opr.btn')}</Button>}
         </div>} />
       {ready.data === false && (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={t('ojt.notReady')} />
@@ -78,6 +83,7 @@ export default function OjtManagePage() {
           </Popconfirm>
         </Form>
       </Modal>
+      {user?.isAdmin && <OjtOpRulesModal open={openOpRules} onClose={() => setOpenOpRules(false)} />}
       <Modal open={openImport} onCancel={() => setOpenImport(false)} footer={null} width={600} destroyOnHidden centered title={null} className="ojt-mg-modal">
         <header className="ojt-mg-head">
           <span className="ojt-mg-ic ojt-mg-ic-xl"><FileExcelOutlined /></span>

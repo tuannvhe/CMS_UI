@@ -186,3 +186,7 @@ export async function errorCode(e: unknown): Promise<string> {
 export interface LateEvalRound { employeeId: string; name: string; typeRate: string; dateRate: string; round: number; daysLate: number }
 export interface ForgotReminder { isWorker: boolean; days: { date: string; missingIn: boolean; missingOut: boolean; onlyPunch: string | null }[]; evaluations?: LateEvalRound[] }
 export const getForgotReminder = () => api.get<ForgotReminder>('/attendance/me/forgot-reminder', { timeout: 120000 }).then((r) => r.data)
+
+/** Bảng nhắc chốt công cho công nhân (OP): ngày thiếu vân tay / vắng trong kỳ đang chốt (28 → mùng 3). */
+export interface ClosingAlertMine { active: boolean; from: string; to: string; days: { date: string; kind: 'missing_in' | 'missing_out' | 'absent' | 'ot_rest_day'; timeIn: string | null; timeOut: string | null }[] }
+export const getClosingAlertMine = () => api.get<ClosingAlertMine>('/attendance/me/closing-alert').then((r) => r.data)

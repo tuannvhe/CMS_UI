@@ -6,7 +6,8 @@ import koKR from 'antd/locale/ko_KR'
 import { useTranslation } from 'react-i18next'
 import { ToastProvider } from '../components/ToastHost'
 import { fontFamily, PALETTES, radius, type PaletteKey } from './tokens'
-import { buildOccasions, occasionByKey, occasionOn, type Occasion } from './occasions'
+import { buildOccasions, mix, occasionByKey, occasionOn, type Occasion } from './occasions'
+import { inkOn, readableOn } from './contrast'
 import { occasionsApi, type OccasionSettings } from '../api/occasions'
 
 export type ThemeMode = 'light' | 'dark'
@@ -55,6 +56,9 @@ function useMotionOff(): boolean {
   return off
 }
 
+/** Màu chủ đạo ở chế độ sáng luôn đủ đậm để chữ trắng trên đó đạt 4.5:1 (cam / vàng sáng được đậm bớt, màu đã đủ đậm giữ nguyên). */
+const solidLight = (c: string) => readableOn(c, '#FFFFFF')
+
 function buildTheme(mode: ThemeMode, paletteKey: PaletteKey, occasion?: Occasion, motionOff = false): ThemeConfig {
   const dark = mode === 'dark'
   const p = occasion ? { ...occasion.palette, accent: occasion.palette.dark.primary } : PALETTES[paletteKey]
@@ -63,7 +67,8 @@ function buildTheme(mode: ThemeMode, paletteKey: PaletteKey, occasion?: Occasion
     token: {
       // Tắt hẳn chuyển động của Ant Design khi máy yếu: hộp thoại / menu đóng ngay, không chờ sự kiện kết thúc hiệu ứng (CSS đã ép thời lượng = 0 nên có máy không bao giờ nhận được sự kiện đó, lớp mờ của hộp thoại kẹt lại và không bấm được gì).
       motion: !motionOff,
-      colorPrimary: dark ? p.accent : p.primary,
+      colorPrimary: dark ? p.accent : solidLight(p.primary),
+      colorTextLightSolid: dark ? inkOn(p.accent) : '#FFFFFF',   // chữ trên nút màu chủ đạo: trắng hoặc gần đen, tuỳ màu nào dễ đọc hơn (màu vàng / cam / hồng sáng)
       colorInfo: '#2F6FB0',
       colorSuccess: '#2E9E4F',
       colorWarning: '#D48806',
@@ -154,7 +159,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     const p = occasion.palette
     const dark = mode === 'dark'
     const set = (n: string, v: string) => el.style.setProperty(n, v)
-    set('--c-primary', dark ? p.dark.primary : p.primary); set('--c-accent', dark ? p.dark.primary : p.accent); set('--c-rail', p.rail); set('--c-deep', p.deep)
+    set('--c-primary', dark ? p.dark.primary : solidLight(p.primary)); set('--c-accent', dark ? p.dark.primary : p.accent); set('--c-rail', p.rail); set('--c-deep', p.deep)
     set('--c-tint', `rgba(${dark ? p.dark.tint : p.tint}, 0.12)`); set('--c-tint-strong', `rgba(${dark ? p.dark.tint : p.tint}, 0.22)`)
     set('--c-surface-2', dark ? p.dark.surface2 : p.surface2); set('--c-border', dark ? p.dark.border : p.border)
     if (dark) { set('--c-bg', p.dark.bg); set('--c-surface', p.dark.surface) } else { el.style.removeProperty('--c-bg'); el.style.removeProperty('--c-surface') }
@@ -166,12 +171,22 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     else { bgNames.forEach((n) => el.style.removeProperty(n)); delete el.dataset.occBg }
     return () => { [...names, ...bgNames].forEach((n) => el.style.removeProperty(n)); delete el.dataset.occasion; delete el.dataset.occBg }
   }, [occasion, mode])
+  // Màu chữ đọc được trên nền màu chủ đạo (--c-on-primary) và chữ cùng tông trên nền nhạt (--c-primary-text), tính theo dịp lễ / bảng màu đang dùng
+  useEffect(() => {
+    const el = document.documentElement
+    const dk = mode === 'dark'
+    const prim = occasion ? (dk ? occasion.palette.dark.primary : solidLight(occasion.palette.primary)) : (dk ? PALETTES[palette].accent : solidLight(PALETTES[palette].primary))
+    const surface = dk ? (occasion ? occasion.palette.dark.surface : '#17211C') : '#FFFFFF'
+    el.style.setProperty('--c-on-primary', inkOn(prim))
+    el.style.setProperty('--c-primary-text', readableOn(prim, mix(surface, prim, dk ? 0.12 : 0.22)))
+    return () => { el.style.removeProperty('--c-on-primary'); el.style.removeProperty('--c-primary-text') }
+  }, [mode, palette, occasion])
   const locale = LOCALES[i18n.language as keyof typeof LOCALES] ?? viVN
   const value = useMemo(() => ({ mode, toggle, setMode, palette, setPalette, occasion, autoOccasion, setAutoOccasion, preview, setPreview, occasions, reloadOccasions }), [mode, toggle, palette, occasion, autoOccasion, setAutoOccasion, preview, setPreview, occasions, reloadOccasions])
 
   return (
     <ThemeContext.Provider value={value}>
-      <ConfigProvider locale={locale} theme={themeConfig}>
+      <ConfigProvider locale={locale} theme={themeConfig} form={{ scrollToFirstError: { behavior: 'smooth', block: 'center' } }}>
         <AntApp><ToastProvider>{children}</ToastProvider></AntApp>
       </ConfigProvider>
     </ThemeContext.Provider>

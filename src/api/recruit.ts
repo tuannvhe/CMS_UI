@@ -82,11 +82,15 @@ export const scoreTotal = (s: RecruitScores) => s.skill + s.comm + s.attitude + 
 /** Điểm trung bình của hội đồng ở một lượt phỏng vấn (count = số người đã chấm, panelSize = cả hội đồng). */
 export interface ScoreAverage { skill: number; comm: number; attitude: number; culture: number; total: number; count: number; panelSize: number }
 /** Trung bình các phiếu có điểm (làm tròn 1 chữ số, giống máy chủ); null nếu chưa ai chấm. */
-export function averageOfPanel(panel: { scores?: RecruitScores | null }[]): ScoreAverage | null {
-  const s = panel.map((p) => p.scores).filter((x): x is RecruitScores => !!x)
+/** Bỏ người trong hội đồng chưa đánh giá mà đã có phiếu HR riêng (tránh hiện một người hai lần). */
+export const panelWithoutHrDup = <P extends { interviewerId: string; result: unknown; scores?: unknown }>(panel: P[], hr?: { userId: string }[]) => panel.filter((p) => p.result || p.scores || !hr?.some((h) => h.userId.trim().toLowerCase() === p.interviewerId.trim().toLowerCase()))
+export function averageOfPanel(panel: { scores?: RecruitScores | null }[], hr: { scores?: RecruitScores | null }[] = []): ScoreAverage | null {
+  // Điểm của nhân sự (HR) tính chung vào trung bình cùng hội đồng
+  const hrScored = hr.filter((x) => !!x.scores)
+  const s = [...panel, ...hrScored].map((p) => p.scores).filter((x): x is RecruitScores => !!x)
   if (s.length === 0) return null
   const avg = (f: (x: RecruitScores) => number) => Math.round((s.reduce((n, x) => n + f(x), 0) / s.length) * 10) / 10
-  return { skill: avg((x) => x.skill), comm: avg((x) => x.comm), attitude: avg((x) => x.attitude), culture: avg((x) => x.culture), total: avg(scoreTotal), count: s.length, panelSize: panel.length }
+  return { skill: avg((x) => x.skill), comm: avg((x) => x.comm), attitude: avg((x) => x.attitude), culture: avg((x) => x.culture), total: avg(scoreTotal), count: s.length, panelSize: panel.length + hrScored.length }
 }
 export interface RecruitScoring { enabled: boolean; passScore: number; considerScore: number; maxScore: number }
 export type ScreenDecision = 'invite' | 'reject' | 'consider'
@@ -119,17 +123,34 @@ export interface RecruitEvent { id: number; kind: string; fromStatus: string | n
 export type InterviewStatus = 'planned' | 'done' | 'cancelled' | 'no_show'
 export interface RecruitPayslip { id: number; name: string; size: number; uploadedBy: string; uploadedAt: string }
 export interface PanelMember { id: number; interviewerId: string; interviewerName: string | null; result: 'pass' | 'fail' | 'consider' | null; strengths: string | null; weaknesses: string | null; comment: string | null; submittedAt: string | null; scores?: RecruitScores | null }
-export interface RecruitInterview { id: number; applicationId: number; round: number; startAt: string; location: string | null; note: string | null; status: InterviewStatus; panel: PanelMember[] }
+export interface RecruitInterview { id: number; applicationId: number; round: number; startAt: string; location: string | null; note: string | null; status: InterviewStatus; panel: PanelMember[]; /** Điểm / ý kiến riêng của nhân sự (chỉ HR thấy). */ hrReviews?: HrReview[] }
 export interface RecruitDetail { application: RecruitApplication; screenings: RecruitScreening[]; events: RecruitEvent[]; file: { id: number; name: string; size: number; uploadedAt: string; ext: string; preview: boolean } | null; interviews: RecruitInterview[]
   /** Hồ sơ khác của cùng người (trùng SĐT / CCCD), chỉ HR. */
   related?: DuplicateHit[]; cv?: CvDetail | null; /** Bản CV HR chọn khi gửi cho người đánh giá (en | vi | ko). */ cvVersion?: 'en' | 'vi' | 'ko' | null }
+/** Ý kiến của nhân sự lưu chung một ô NOTE (tối đa 1000 ký tự): dòng "+ điểm mạnh", "- điểm yếu", "# nhận xét"; ghi chú cũ không có tiền tố thì coi là nhận xét. */
+export const packHrNote = (v: { strengths?: string; weaknesses?: string; comment?: string }) => {
+  const one = (x?: string) => (x ?? '').replace(/\r?\n/g, ' ').trim()
+  return [one(v.strengths) && `+ ${one(v.strengths)}`, one(v.weaknesses) && `- ${one(v.weaknesses)}`, one(v.comment) && `# ${one(v.comment)}`].filter(Boolean).join('\n')
+}
+export const unpackHrNote = (note?: string | null) => {
+  const r = { strengths: '', weaknesses: '', comment: '' }
+  for (const line of (note ?? '').split('\n')) {
+    if (line.startsWith('+ ')) r.strengths = line.slice(2)
+    else if (line.startsWith('- ')) r.weaknesses = line.slice(2)
+    else if (line.startsWith('# ')) r.comment = line.slice(2)
+    else if (line.trim()) r.comment = r.comment ? `${r.comment} ${line}` : line
+  }
+  return r
+}
 export interface HrReview { userId: string; name: string | null; scores: RecruitScores | null; note: string | null; updatedAt: string }
-export interface AllInterview { interview: RecruitInterview; /** HR đã điểm danh có mặt cho lượt này. */ attended?: boolean; /** Điểm / ghi chú riêng của nhân sự (không thuộc hội đồng). */ hrReviews?: HrReview[]; application: RecruitApplication; /** Từng dòng kinh nghiệm / học vấn đọc từ CV (có khi đã chạy SQL bảng chi tiết). */ cv?: CvDetail | null }
+export interface AllInterview { interview: RecruitInterview; /** Ngày có thể đi làm (HR đã nhập ở hồ sơ), yyyy-MM-dd. */ availableFrom?: string | null; /** HR đã điểm danh có mặt cho lượt này. */ attended?: boolean; /** Điểm / ghi chú riêng của nhân sự (không thuộc hội đồng). */ hrReviews?: HrReview[]; application: RecruitApplication; /** Từng dòng kinh nghiệm / học vấn đọc từ CV (có khi đã chạy SQL bảng chi tiết). */ cv?: CvDetail | null }
 export interface MyInterview {
   interview: Omit<RecruitInterview, 'panel'>
   mine: { result: 'pass' | 'fail' | 'consider' | null; strengths: string | null; weaknesses: string | null; comment: string | null; submittedAt: string | null; scores?: RecruitScores | null }
   /** Có khi cả hội đồng đã nộp phiếu: chỉ điểm trung bình, không kèm phiếu của người khác. */
   average?: ScoreAverage | null
+  /** Điểm / ý kiến riêng của nhân sự (chỉ HR thấy). */
+  hrReviews?: HrReview[]
   application: RecruitApplication
   cv?: CvDetail | null
   /** Ngày có thể đi làm + trình độ ngoại ngữ HR đã nhập (tự hiện trên phiếu đánh giá). */
@@ -140,7 +161,7 @@ export interface MyInterview {
   amendUntil?: string | null
 }
 /** Điểm một người phỏng vấn ở vòng gần nhất có điểm (scores = null: chưa nộp). */
-export interface PanelScore { userId: string; name: string | null; result: 'pass' | 'fail' | 'consider' | null; scores: RecruitScores | null; round: number }
+export interface PanelScore { userId: string; name: string | null; result: 'pass' | 'fail' | 'consider' | null; scores: RecruitScores | null; round: number; /** Điểm / ý kiến riêng của nhân sự. */ hr?: boolean; note?: string | null; strengths?: string | null; weaknesses?: string | null; comment?: string | null }
 export interface RecruitList { ready: boolean; items: RecruitApplication[]; panelScores?: Record<number, PanelScore[]> }
 export interface RecruitMine { screening: RecruitScreening; application: RecruitApplication }
 export interface RecruitUser { userId: string; fullName: string; email?: string | null }
@@ -228,6 +249,7 @@ export const recruit = {
   revoke: (id: number, userId: string) => api.post(`/admin/recruit/${id}/revoke`, { userId }).then(() => undefined),
   toSchedule: (id: number) => api.post(`/admin/recruit/${id}/to-schedule`).then(() => undefined),
   /** blacklisted = ứng viên đang trong danh sách đen (vẫn mở lại được, giao diện cảnh báo). */
+  setRestricted: (id: number, restricted: boolean) => api.post<{ restricted: boolean }>(`/admin/recruit/${id}/restricted`, { restricted }).then((r) => r.data),
   reopen: (id: number) => api.post<{ blacklisted?: boolean }>(`/admin/recruit/${id}/reopen`).then((r) => ({ blacklisted: !!r.data?.blacklisted })),
   /** Ứng viên Đạt nhưng từ chối offer / không nhận việc (lý do bắt buộc). */
   declineOffer: (id: number, note: string) => api.post(`/admin/recruit/${id}/decline-offer`, { note }).then(() => undefined),
@@ -289,6 +311,7 @@ export const recruit = {
   deletePayslip: (id: number, fileId: number) => api.delete(`/admin/recruit-salary/${id}/payslips/${fileId}`).then(() => undefined),
   payslipBlob: (id: number, fileId: number, download: boolean) => api.get<Blob>(`/admin/recruit-salary/${id}/payslips/${fileId}`, { params: { download }, responseType: 'blob' }).then((r) => r.data),
   salary: (id: number) => api.get<ApplicantSalary>(`/admin/recruit-salary/${id}`).then((r) => r.data),
+  salaries: (ids: number[]) => api.get<Record<string, ApplicantSalary>>('/admin/recruit-salary/bulk', { params: { ids: ids.join(',') } }).then((r) => r.data),
   saveSalary: (id: number, s: ApplicantSalary) => api.put(`/admin/recruit-salary/${id}`, s).then(() => undefined),
   /** HR sửa ý kiến duyệt CV của một người (bắt buộc lý do; lịch sử giữ ý kiến cũ). */
   changeScreening: (id: number, screeningId: number, decision: ScreenDecision, comment: string | undefined, reason: string) =>
@@ -302,6 +325,7 @@ export const recruit = {
   /** Thêm cùng nhóm người phỏng vấn cho nhiều hồ sơ đã chọn (tối đa 20/lần): mỗi hồ sơ thêm vào lượt đang chờ; người mới nhận chuông + mail. */
   addInterviewersMany: (ids: number[], interviewers: string[]) =>
     api.post<{ added: number; failed: { id: number; name: string; reason: string }[] }>(`/admin/recruit/add-interviewers-many`, { ids, interviewers }).then((r) => r.data),
+  removeInterviewer: (interviewId: number, userId: string) => api.delete(`/admin/recruit/interviews/${interviewId}/interviewers/${encodeURIComponent(userId)}`).then(() => undefined),
   addInterviewers: (interviewId: number, interviewers: string[]) => api.post(`/admin/recruit/interviews/${interviewId}/interviewers`, { interviewers }).then(() => undefined),
   closeInterview: (interviewId: number, kind: 'cancel' | 'no_show' | 'close', note?: string) => api.post(`/admin/recruit/interviews/${interviewId}/close`, { kind, note }).then(() => undefined),
   setRounds: (id: number, rounds: number) => api.put(`/admin/recruit/${id}/rounds`, { rounds }).then(() => undefined),

@@ -18,6 +18,8 @@ export const noticeSettings = {
   setMaster: (channel: NoticeChannel, active: boolean) => api.put(`/admin/notification-settings/master/${channel}`, { active }).then(() => undefined),
   getRecipients: (key: string) => api.get<{ mode: MailRouteMode; recipients: MailRecipient[] }>(`/admin/notification-settings/cases/${encodeURIComponent(key)}/recipients`).then((r) => r.data),
   setRecipients: (key: string, mode: MailRouteMode, recipients: MailRecipient[]) => api.put(`/admin/notification-settings/cases/${encodeURIComponent(key)}/recipients`, { mode, recipients }).then(() => undefined),
+  /** Gửi thử cảnh báo chốt công CHỈ tới email của chính người bấm. */
+  testClosingAlert: () => api.post<{ sent: boolean; missing: number; pendingApprovers: number; pendingForms: number; hy: number }>('/admin/notification-settings/closing-alert/test').then((r) => r.data),
   setCase: (key: string, channel: NoticeChannel, active: boolean) => api.put(`/admin/notification-settings/cases/${encodeURIComponent(key)}/${channel}`, { active }).then(() => undefined),
 }
 

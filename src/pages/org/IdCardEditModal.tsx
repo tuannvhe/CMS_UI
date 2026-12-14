@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
-import { AutoComplete, DatePicker, Form, Input } from 'antd'
+import { AutoComplete, DatePicker, Form, Input, Select } from 'antd'
 import { EditOutlined } from '@ant-design/icons'
 import { AppModal } from '../../components/AppModal'
 import { ETHNICITIES } from '../../api/ethnicities'
+import { BANK_OPTIONS } from '../../api/vnBanks'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
-import { SITE_FACTORY, type IdCardInput, type IdCardRow } from '../../api/idCards'
+import { SHIFT_TYPES, SITE_FACTORY, type IdCardInput, type IdCardRow } from '../../api/idCards'
 import TempAddressPicker from './TempAddressPicker'
 import { useErpMasters } from './erpMasters'
 import OrgDeptFields from './OrgDeptFields'
@@ -15,7 +16,7 @@ import { foldFilter } from '../../utils/search'
 interface Values {
   employeeId: string; fullName: string; dob: Dayjs | null; gender: string; ethnicity: string
   address: string; tempAddress: string; newAddress: string; startDate: Dayjs | null; position: string; department: string; factory: string
-  issueDate: Dayjs | null; note: string; bankName: string; bankAccount: string; fingerCode: string; referrer: string; title: string; phone: string; emergencyPhone: string
+  issueDate: Dayjs | null; note: string; bankName: string; bankAccount: string; fingerCode: string; referrer: string; title: string; phone: string; emergencyPhone: string; shiftType: number | null
 }
 const d = (s: string | null) => (s ? dayjs(s) : null)
 const iso = (v: Dayjs | null) => (v ? v.format('YYYY-MM-DD') : null)
@@ -33,7 +34,7 @@ export default function IdCardEditModal({ row, saving, onClose, onSave }: { row:
       employeeId: txt(row.employeeId), fullName: row.fullName, dob: d(row.dob), gender: txt(row.gender), ethnicity: txt(row.extra.ethnicity),
       address: txt(row.address), tempAddress: txt(row.extra.tempAddress),
       newAddress: txt(row.newAddress), startDate: d(row.extra.startDate), position: txt(row.extra.position), department: txt(row.extra.department),
-      factory: txt(row.extra.factory), issueDate: d(row.issueDate), note: txt(row.note), bankName: txt(row.extra.bankName), bankAccount: txt(row.extra.bankAccount), fingerCode: txt(row.extra.fingerCode), referrer: txt(row.extra.referrer), title: txt(row.extra.title), phone: txt(row.extra.phone), emergencyPhone: txt(row.extra.emergencyPhone),
+      factory: txt(row.extra.factory), issueDate: d(row.issueDate), note: txt(row.note), bankName: txt(row.extra.bankName), bankAccount: txt(row.extra.bankAccount), fingerCode: txt(row.extra.fingerCode), referrer: txt(row.extra.referrer), title: txt(row.extra.title), phone: txt(row.extra.phone), emergencyPhone: txt(row.extra.emergencyPhone), shiftType: row.extra.shiftType ?? null,
     })
   }, [row, form])
 
@@ -46,7 +47,7 @@ export default function IdCardEditModal({ row, saving, onClose, onSave }: { row:
       extra: {
         startDate: iso(v.startDate), position: s(v.position), department: s(v.department), factory: s(v.factory), ethnicity: s(v.ethnicity),
         birthPlace: row.extra.birthPlace ?? null, birthRegPlace: row.extra.birthRegPlace ?? null,   // không còn nhập, giữ giá trị cũ
-        tempAddress: s(v.tempAddress), bankName: s(v.bankName), bankAccount: v.bankAccount.replace(/\D/g, '') || null, fingerCode: s(v.fingerCode), referrer: s(v.referrer), title: s(v.title), phone: s(v.phone), emergencyPhone: s(v.emergencyPhone),
+        tempAddress: s(v.tempAddress), bankName: s(v.bankName), bankAccount: v.bankAccount.replace(/\D/g, '') || null, fingerCode: s(v.fingerCode), referrer: s(v.referrer), title: s(v.title), phone: s(v.phone), emergencyPhone: s(v.emergencyPhone), shiftType: v.shiftType ?? null,
       },
     })
   }
@@ -78,6 +79,7 @@ export default function IdCardEditModal({ row, saving, onClose, onSave }: { row:
               ? <Form.Item name="department" noStyle><OrgDeptFields site={row?.site} onPart={() => { if (!String(form.getFieldValue('title') ?? '').trim()) form.setFieldValue('title', 'OP') }} /></Form.Item>
               : <Form.Item name="department" label={L('department')} rules={[{ max: 100 }]}><AutoComplete options={erpM.deptOptions} allowClear filterOption={foldFilter()} popupMatchSelectWidth={420} /></Form.Item>}
             <Form.Item name="title" label={L('title')} rules={[{ max: 50 }]}><AutoComplete options={erpM.titleOptions} allowClear filterOption={foldFilter()} /></Form.Item>
+            <Form.Item name="shiftType" label={L('shift')}><Select allowClear options={SHIFT_TYPES} placeholder={L('shift')} /></Form.Item>
             <Form.Item name="factory" label={L('factory')} rules={[{ max: 100 }]}>
               <AutoComplete options={Object.values(SITE_FACTORY).map((v) => ({ value: v }))}><Input /></AutoComplete>
             </Form.Item>
@@ -96,7 +98,7 @@ export default function IdCardEditModal({ row, saving, onClose, onSave }: { row:
         ))}
         {sec(t('idc.sec.bank'), (
           <div style={grid}>
-            <Form.Item name="bankName" label={L('bankName')} rules={[{ max: 100 }]}><Input /></Form.Item>
+            <Form.Item name="bankName" label={L('bankName')} rules={[{ max: 100 }]}><AutoComplete options={BANK_OPTIONS} filterOption={foldFilter()} allowClear><Input /></AutoComplete></Form.Item>
             <Form.Item name="bankAccount" label={L('bankAccount')} rules={[{ pattern: /^\s*(\d[\s.-]?){6,20}\s*$/, message: t('idc.err.bank') }]}><Input style={mono} /></Form.Item>
             <Form.Item name="fingerCode" label={L('fingerCode')} rules={[{ max: 20 }]}><Input style={mono} /></Form.Item>
           </div>

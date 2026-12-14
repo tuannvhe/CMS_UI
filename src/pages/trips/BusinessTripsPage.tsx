@@ -7,6 +7,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
 import { businessTrips, type BusinessTripEntry, type BusinessTripMe } from '../../api/businessTrips'
 import { adminError } from '../../api/userAdmin'
+import { calendarApi } from '../../api/calendar'
 import { AppModal } from '../../components/AppModal'
 import { DataTable } from '../../components/DataTable'
 import { PageBanner } from '../../components/PageBanner'
@@ -33,6 +34,14 @@ function RegisterModal({ open, onClose, me, onSaved }: { open: boolean; onClose:
   const current = dept ?? departments[0]
   const deptPeople = (people.data ?? []).filter((p) => same(p.department, current))
   const nDays = range[1].diff(range[0], 'day') + 1
+  // Ngày nghỉ/lễ trong đợt (theo lịch công ty): chỉ để người đăng ký thấy, bảng công không cộng giờ cho các ngày này
+  const spanMonths = Array.from(new Set(Array.from({ length: nDays }, (_, i) => range[0].add(i, 'day').format('YYYY-MM'))))
+  const cal = useQuery({
+    queryKey: ['bt', 'calendar', spanMonths.join(',')],
+    queryFn: async () => (await Promise.all(spanMonths.map((x) => calendarApi.month(Number(x.slice(0, 4)), Number(x.slice(5)))))).flatMap((c) => c.days),
+    enabled: open && nDays <= 62, staleTime: 10 * 60 * 1000,
+  })
+  const offList = (cal.data ?? []).filter((d) => d.kind !== 'work' && d.kind !== 'swap' && !dayjs(d.date).isBefore(range[0], 'day') && !dayjs(d.date).isAfter(range[1], 'day')).map((d) => dayjs(d.date).format('DD/MM'))
 
   const save = useMutation({
     mutationFn: () => businessTrips.register({ from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), employeeIds: picked, destination: destination.trim(), reason: reason.trim() }),
@@ -52,6 +61,7 @@ function RegisterModal({ open, onClose, me, onSaved }: { open: boolean; onClose:
           <div className="cell-muted" style={{ marginBottom: 4 }}>{t('bt.dates')}</div>
           <DatePicker.RangePicker allowClear={false} format="DD/MM/YYYY" value={range} onChange={(v) => v?.[0] && v?.[1] && setRange([v[0], v[1]])} />
           <span className="cell-muted" style={{ marginInlineStart: 8 }}>{t('bt.daysN', { n: nDays })}</span>
+          {offList.length > 0 && <div className="cell-muted" style={{ marginTop: 4 }}>{t('bt.offSkipped', { n: offList.length, list: offList.join(', ') })}</div>}
         </div>
         <DeptField departments={departments} value={current} onChange={(v) => { setDept(v); setPicked([]) }} loading={people.isLoading} />
         <PeoplePicker people={deptPeople} picked={picked} onChange={setPicked} loading={people.isLoading} />
