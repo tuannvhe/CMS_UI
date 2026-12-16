@@ -48,6 +48,8 @@ export function ImportWizard<P extends { token: string; fileName: string; totalR
     const { code, detail } = apiError(e)
     if (code === 'too_large') return t('cls.err.too_large')
     if (code === 'expired') return t('cls.err.expired')
+    if (code === 'not_ready') return t('cls.err.not_ready', { defaultValue: t('cls.err.generic') })
+    if (code === 'unsupported_site') return t('cls.err.unsupported_site', { defaultValue: t('cls.err.generic') })
     if (code === 'bad_file') return t(`cls.err.bad_${detail}`, { defaultValue: t('cls.err.bad_file') })
     return t('cls.err.generic')
   }

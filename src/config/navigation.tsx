@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { HN_MODULE } from './hnModules'
 import {
   AuditOutlined, ClockCircleOutlined, CheckSquareOutlined, FieldTimeOutlined, FileTextOutlined, HomeOutlined,
-  SafetyCertificateOutlined, TeamOutlined, EditOutlined, ScheduleOutlined, SettingOutlined, SkinOutlined, UserOutlined, DashboardOutlined, FormOutlined, ApartmentOutlined, BellOutlined, MailOutlined, SolutionOutlined, ThunderboltOutlined, AppstoreOutlined, CalendarOutlined, RetweetOutlined, DeleteOutlined, LogoutOutlined, RollbackOutlined, BarChartOutlined, KeyOutlined, IdcardOutlined, FileDoneOutlined, UploadOutlined, NotificationOutlined, CustomerServiceOutlined, WalletOutlined, MessageOutlined, UserSwitchOutlined, HourglassOutlined, SwapOutlined, CarryOutOutlined, FundOutlined, MedicineBoxOutlined, CarOutlined, CalculatorOutlined, LockOutlined, RobotOutlined, BlockOutlined, CompassOutlined, ClearOutlined, DatabaseOutlined, LineChartOutlined, GiftOutlined, CoffeeOutlined, ReadOutlined, LaptopOutlined, EnvironmentOutlined, AimOutlined, ControlOutlined, TranslationOutlined, FileSearchOutlined, UserDeleteOutlined, DiffOutlined, EyeOutlined } from '@ant-design/icons'
+  SafetyCertificateOutlined, TeamOutlined, EditOutlined, ScheduleOutlined, SettingOutlined, SkinOutlined, UserOutlined, DashboardOutlined, FormOutlined, ApartmentOutlined, BellOutlined, MailOutlined, SolutionOutlined, ThunderboltOutlined, AppstoreOutlined, CalendarOutlined, RetweetOutlined, DeleteOutlined, LogoutOutlined, RollbackOutlined, BarChartOutlined, KeyOutlined, IdcardOutlined, FileDoneOutlined, UploadOutlined, NotificationOutlined, CustomerServiceOutlined, WalletOutlined, MessageOutlined, UserSwitchOutlined, HourglassOutlined, SwapOutlined, CarryOutOutlined, FundOutlined, MedicineBoxOutlined, CarOutlined, CalculatorOutlined, LockOutlined, RobotOutlined, BlockOutlined, CompassOutlined, ClearOutlined, DatabaseOutlined, LineChartOutlined, GiftOutlined, CoffeeOutlined, ReadOutlined, LaptopOutlined, EnvironmentOutlined, AimOutlined, ControlOutlined, TranslationOutlined, FileSearchOutlined, UserDeleteOutlined, DiffOutlined, EyeOutlined, HeartOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 
 /**
  * Cấu hình điều hướng duy nhất của ứng dụng.
@@ -227,6 +227,11 @@ export const WORKSPACES: Workspace[] = [
     key: 'other', labelKey: 'ws.other', subKey: 'ws.otherSub', icon: <AppstoreOutlined />, home: '/other/holidays',
     pages: [
       { key: 'deviceManage', path: '/other/devices', labelKey: 'nav.deviceManage', descKey: 'nav.deviceManageDesc', icon: <LaptopOutlined />, adminOnly: true },
+      { key: 'cultureImport', path: '/other/culture-import', labelKey: 'nav.cultureImport', descKey: 'nav.cultureImportDesc', icon: <UploadOutlined />, adminOnly: true },
+      { key: 'cultureMy', path: '/other/culture-my', labelKey: 'nav.cultureMy', descKey: 'nav.cultureMyDesc', icon: <HeartOutlined /> },
+      { key: 'cultureQuery', path: '/other/culture-query', labelKey: 'nav.cultureQuery', descKey: 'nav.cultureQueryDesc', icon: <QuestionCircleOutlined /> },
+      { key: 'cultureAnswer', path: '/other/culture-answer', labelKey: 'nav.cultureAnswer', descKey: 'nav.cultureAnswerDesc', icon: <MessageOutlined />, adminOnly: true },
+      { key: 'cultureView', path: '/other/culture-view', labelKey: 'nav.cultureView', descKey: 'nav.cultureViewDesc', icon: <EyeOutlined />, adminOnly: true },
       { key: 'holidays', path: '/other/holidays', labelKey: 'nav.holidays', descKey: 'nav.holidaysDesc', icon: <CalendarOutlined />, adminOnly: true },
       { key: 'swapDays', path: '/other/swap-days', labelKey: 'nav.swapDays', descKey: 'nav.swapDaysDesc', icon: <RetweetOutlined />, adminOnly: true },
       { key: 'workSpecial', path: '/other/work-special', labelKey: 'nav.workSpecial', descKey: 'nav.workSpecialDesc', icon: <TeamOutlined />, adminOnly: true },

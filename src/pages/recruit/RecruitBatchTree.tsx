@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, DatePicker, Dropdown, Form, Input, InputNumber, Popover, Space, Tooltip, TreeSelect } from 'antd'
+import { Button, DatePicker, Dropdown, Form, Input, InputNumber, Popover, Select, Space, Tooltip, TreeSelect } from 'antd'
 import { MenuFoldOutlined, MenuUnfoldOutlined, ColumnHeightOutlined, VerticalAlignMiddleOutlined, FolderOpenOutlined, FolderOutlined, InboxOutlined, MoreOutlined, PlusOutlined, RightOutlined, CalendarOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -28,9 +28,14 @@ export function subtreeIds(batches: RecruitBatch[], id: number): Set<number> {
 
 /** Đợt xếp theo Năm → Tháng của ngày bắt đầu (chưa nhập thì theo ngày tạo). Nút năm / tháng là nút ảo có id âm: -(năm*100) và -(năm*100 + tháng). */
 export const batchMonth = (b: RecruitBatch) => dayjs(b.fromDate ?? b.createdAt)
-export const yearNode = (y: number) => -(y * 100)
-export const monthNode = (y: number, m: number) => -(y * 100 + m)
-const isGroupNode = (node: number) => node <= -10000
+/** Nhà máy của đợt (chỉ ghi ở đợt gốc): 1 = Bắc Ninh, 2 = Hưng Yên, 3 = chưa chọn. Nút nhà máy / năm / tháng có thêm f * 1.000.000 (f = 0: không chia nhà máy). */
+export const FACTORY_NAMES = ['Bắc Ninh', 'Hưng Yên'] as const
+export const factoryCode = (b: RecruitBatch) => { const i = FACTORY_NAMES.indexOf((b.factory ?? '') as typeof FACTORY_NAMES[number]); return i < 0 ? 3 : i + 1 }
+export const factoryNode = (f: number) => -(f * 1_000_000)
+export const yearNode = (y: number, f = 0) => -(f * 1_000_000 + y * 100)
+export const monthNode = (y: number, m: number, f = 0) => -(f * 1_000_000 + y * 100 + m)
+const isGroupNode = (node: number) => node <= -10000 || node <= -1_000_000
+const factoryLabel = (f: number, t: (k: string, o?: Record<string, unknown>) => string) => f === 3 ? t('rec.bt.noFactory') : FACTORY_NAMES[f - 1]
 
 /** Tên đợt hiển thị trên cây: "Tên đợt · Vị trí". */
 /** Nội dung khi trỏ chuột vào đợt / thư mục: tên đầy đủ, vị trí · bộ phận, và nếu đã đóng thì "Đã đóng" + lý do đóng (nếu có). */
@@ -50,12 +55,13 @@ export const batchLabel = (b: RecruitBatch) => (b.parentId == null && b.position
 /** Id các đợt (và thư mục con) thuộc một nút: nút thật, hoặc nút năm / tháng. */
 export function nodeIds(batches: RecruitBatch[], node: number): Set<number> {
   if (!isGroupNode(node)) return subtreeIds(batches, node)
-  const k = -node, y = Math.floor(k / 100), m = k % 100
+  const k = -node, f = Math.floor(k / 1_000_000), y = Math.floor((k % 1_000_000) / 100), m = k % 100
   const out = new Set<number>()
   for (const b of batches) {
     if (b.parentId != null) continue
+    if (f > 0 && factoryCode(b) !== f) continue
     const d = batchMonth(b)
-    if (d.year() === y && (m === 0 || d.month() + 1 === m)) subtreeIds(batches, b.id).forEach((x) => out.add(x))
+    if (y === 0 || d.year() === y && (m === 0 || d.month() + 1 === m)) subtreeIds(batches, b.id).forEach((x) => out.add(x))
   }
   return out
 }
@@ -73,20 +79,27 @@ export function batchTreeData(batches: RecruitBatch[], t: (k: string, o?: Record
   type N = { value: number; title: string; selectable?: boolean; children: N[] }
   const ok = (b: RecruitBatch) => !onlyOpen || b.status === 'open'
   const kids = (pid: number): N[] => batches.filter((b) => b.parentId === pid && ok(b)).sort((a, b) => a.name.localeCompare(b.name, 'vi')).map((b) => ({ value: b.id, title: b.name, children: kids(b.id) }))
-  const years = new Map<number, Map<number, RecruitBatch[]>>()
-  for (const b of batches.filter((x) => x.parentId == null && ok(x))) {
-    const d = batchMonth(b), y = d.year(), m = d.month() + 1
-    if (!years.has(y)) years.set(y, new Map())
-    const ms = years.get(y)!
-    ms.set(m, [...(ms.get(m) ?? []), b])
+  const roots = batches.filter((x) => x.parentId == null && ok(x))
+  const byYear = (rs: RecruitBatch[], f: number): N[] => {
+    const years = new Map<number, Map<number, RecruitBatch[]>>()
+    for (const b of rs) {
+      const d = batchMonth(b), y = d.year(), m = d.month() + 1
+      if (!years.has(y)) years.set(y, new Map())
+      const ms = years.get(y)!
+      ms.set(m, [...(ms.get(m) ?? []), b])
+    }
+    return [...years.entries()].sort((a, b) => b[0] - a[0]).map(([y, ms]): N => ({
+      value: yearNode(y, f), title: String(y), selectable: false,
+      children: [...ms.entries()].sort((a, b) => b[0] - a[0]).map(([m, bs]): N => ({
+        value: monthNode(y, m, f), title: t('rec.bt.month', { m }), selectable: false,
+        children: bs.sort((a, b) => b.id - a.id).map((b) => ({ value: b.id, title: batchLabel(b), children: kids(b.id) })),
+      })),
+    }))
   }
-  return [...years.entries()].sort((a, b) => b[0] - a[0]).map(([y, ms]): N => ({
-    value: yearNode(y), title: String(y), selectable: false,
-    children: [...ms.entries()].sort((a, b) => b[0] - a[0]).map(([m, bs]): N => ({
-      value: monthNode(y, m), title: t('rec.bt.month', { m }), selectable: false,
-      children: bs.sort((a, b) => b.id - a.id).map((b) => ({ value: b.id, title: batchLabel(b), children: kids(b.id) })),
-    })),
-  }))
+  // Có đợt đã chọn nhà máy thì chia Bắc Ninh / Hưng Yên ở cấp trên cùng; chưa có thì giữ cây Năm → Tháng như cũ
+  if (!roots.some((b) => b.factory)) return byYear(roots, 0)
+  return [1, 2, 3].map((f) => ({ f, rs: roots.filter((b) => factoryCode(b) === f) })).filter((x) => x.rs.length > 0 || x.f < 3)
+    .map(({ f, rs }): N => ({ value: factoryNode(f), title: factoryLabel(f, t), selectable: false, children: byYear(rs, f) }))
 }
 
 // Kiểu giống bộ chọn nút của Cơ cấu tổ chức (OrgTreeView), đặt riêng ở đây để không phụ thuộc màn kia đã mở hay chưa
@@ -97,6 +110,8 @@ const CSS = `
 .rbt .otp { max-height: calc(100vh - 260px); overflow: auto; }
 .rbt .otp-row { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 6px; border-radius: 8px; cursor: pointer; transition: background .12s; }
 .rbt .otp-row:hover { background: var(--c-surface-2); }
+.rbt .otp-row.rbt-drop { outline: 2px dashed var(--c-primary); outline-offset: -2px; background: var(--c-tint-strong); }
+.rbt .otp-row.rbt-drag { opacity: .45; }
 .rbt .otp-row.sel { background: var(--c-tint-strong); box-shadow: inset 3px 0 0 var(--c-primary); }
 .rbt .otp-row.sel .otp-name { color: var(--c-primary); font-weight: 600; }
 .rbt .otp-row.rbt-off { opacity: .55; }
@@ -139,6 +154,41 @@ export function BatchTree({ batches, total, unassigned, selected, onSelect, read
   const [open, setOpen] = useState<Set<number>>(new Set())
   const [editing, setEditing] = useState<{ batch?: RecruitBatch; parentId: number | null } | null>(null)
   const [showClosed, setShowClosed] = useState(false)
+  // Kéo thả: kéo đợt / thư mục thả vào đợt / thư mục khác (đổi nút cha), kéo đợt gốc thả vào nút Bắc Ninh / Hưng Yên (đổi nhà máy, hồ sơ bên trong đổi theo)
+  const msg = useToast()
+  const qc = useQueryClient()
+  const [dragId, setDragId] = useState<number | null>(null)
+  const [overKey, setOverKey] = useState<string | null>(null)
+  const dragged = dragId == null ? undefined : batches.find((b) => b.id === dragId)
+  const canDropOnBatch = (target: RecruitBatch) => !!dragged && target.status === 'open' && !subtreeIds(batches, dragged.id).has(target.id) && dragged.parentId !== target.id
+  // Kéo vào nút tháng: thành đợt gốc của tháng đó (ngày bắt đầu = mùng 1 tháng đó; ngày kết thúc cũ nằm trước ngày mới thì bỏ)
+  const monthDates = (b: RecruitBatch, mo?: { y: number; m: number }) => {
+    if (!mo) return { fromDate: b.fromDate, toDate: b.toDate }
+    const from = dayjs(new Date(mo.y, mo.m - 1, 1))
+    return { fromDate: from.format('YYYY-MM-DD'), toDate: b.toDate && !dayjs(b.toDate).isBefore(from) ? b.toDate : null }
+  }
+  const monthOf = (id: number) => { const k = -id, f = Math.floor(k / 1_000_000), y = Math.floor((k % 1_000_000) / 100), m = k % 100; return id <= -10000 && y > 0 && m > 0 ? { f, y, m } : null }
+  const canDropOnMonth = (id: number) => {
+    const mo = monthOf(id)
+    if (!dragged || !mo) return false
+    if (dragged.parentId != null) return true   // thư mục kéo ra nút tháng: thành đợt gốc của tháng đó
+    const d = batchMonth(dragged)
+    return d.year() !== mo.y || d.month() + 1 !== mo.m || (mo.f >= 1 && mo.f <= 2 && factoryCode(dragged) !== mo.f)
+  }
+  const canDropOnFactory = (f: number) => !!dragged && dragged.parentId == null && f >= 1 && f <= 2 && factoryCode(dragged) !== f
+  const moveNode = useMutation({
+    mutationFn: (x: { b: RecruitBatch; parentId: number | null; factory?: string | null; month?: { y: number; m: number } }) => recruit.updateBatch(x.b.id, {
+      parentId: x.parentId, name: x.b.name, department: x.b.department, position: x.b.position, headcount: x.b.headcount, ...monthDates(x.b, x.month),
+      factory: x.factory ?? x.b.factory ?? null, closed: x.b.status === 'closed', closeNote: x.b.closeNote ?? null }),
+    onSuccess: () => { msg.success(t('rec.bt.dragDone')); qc.invalidateQueries({ queryKey: ['recruit'] }) },
+    onError: (e) => { const { detail, code } = adminError(e); msg.error(t(`rec.err.${detail || code}`, { defaultValue: t('usr.err.generic') })) },
+  })
+  const endDrag = () => { setDragId(null); setOverKey(null) }
+  const dropProps = (key: string, ok: () => boolean, run: (b: RecruitBatch) => void) => readOnly ? {} : {
+    onDragOver: (e: React.DragEvent) => { if (dragged && ok()) { e.preventDefault(); if (overKey !== key) setOverKey(key) } },
+    onDragLeave: () => { if (overKey === key) setOverKey(null) },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); const b = dragged; endDrag(); if (b && ok()) run(b) },
+  }
   const [find, setFind] = useState('')
   const dFind = useDebouncedValue(find)   // gõ xong mới lọc, không lọc lại sau mỗi phím
   const key = foldText(dFind.trim())
@@ -182,11 +232,16 @@ export function BatchTree({ batches, total, unassigned, selected, onSelect, read
   const saveFolded = (x: Set<number>) => { try { localStorage.setItem('rec.bt.folded', JSON.stringify([...x])) } catch { /* bỏ qua */ } return x }
   const fold = (id: number) => setFolded((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return saveFolded(x) })
   // Thu gọn / mở rộng toàn bộ cây (năm, tháng và thư mục con)
+  const hasFactory = batches.some((b) => b.parentId == null && !!b.factory)
   const groupIds = useMemo(() => {
     const ids: number[] = []
-    for (const b of batches) { if (b.parentId != null) continue; const d = batchMonth(b); ids.push(yearNode(d.year()), monthNode(d.year(), d.month() + 1)) }
+    for (const b of batches) {
+      if (b.parentId != null) continue
+      const d = batchMonth(b), f = hasFactory ? factoryCode(b) : 0
+      ids.push(yearNode(d.year(), f), monthNode(d.year(), d.month() + 1, f)); if (f) ids.push(factoryNode(f))
+    }
     return [...new Set(ids)]
-  }, [batches])
+  }, [batches, hasFactory])
   const anyOpen = groupIds.some((g) => !folded.has(g)) || open.size > 0
   const toggleAll = () => {
     if (anyOpen) { setFolded(saveFolded(new Set(groupIds))); setOpen(new Set()) }
@@ -199,7 +254,9 @@ export function BatchTree({ batches, total, unassigned, selected, onSelect, read
     const ks = b.parentId == null ? ROOT : KID
     return (
       <div key={b.id}>
-        <div className={`otp-row${selected === b.id ? ' sel' : ''}${b.status === 'closed' ? ' rbt-off' : ''}`} style={{ paddingLeft: 6 + depth * 18 }} onClick={() => onSelect(b.id)}>
+        <div className={`otp-row${selected === b.id ? ' sel' : ''}${b.status === 'closed' ? ' rbt-off' : ''}${overKey === `b${b.id}` ? ' rbt-drop' : ''}${dragId === b.id ? ' rbt-drag' : ''}`} style={{ paddingLeft: 6 + depth * 18 }} onClick={() => onSelect(b.id)}
+          draggable={!readOnly} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(b.id)); setDragId(b.id) }} onDragEnd={endDrag}
+          {...dropProps(`b${b.id}`, () => canDropOnBatch(b), (d) => moveNode.mutate({ b: d, parentId: b.id }))}>
           <span className="otv-chev" style={{ visibility: kids.length ? 'visible' : 'hidden' }} onClick={(e) => { e.stopPropagation(); setOpen((s) => { const x = new Set(s); if (x.has(b.id)) x.delete(b.id); else x.add(b.id); return x }) }}>
             <RightOutlined style={{ transition: 'transform .15s', transform: expanded ? 'rotate(90deg)' : 'none', fontSize: 11 }} />
           </span>
@@ -222,17 +279,24 @@ export function BatchTree({ batches, total, unassigned, selected, onSelect, read
 
   const roots = (children.get(null) ?? []).filter((b) => (showClosed || b.status === 'open') && (!vis || vis.has(b.id)))
   const groups = useMemo(() => {
-    const years = new Map<number, Map<number, RecruitBatch[]>>()
-    for (const b of roots) {
-      const d = batchMonth(b), y = d.year(), m = d.month() + 1
-      if (!years.has(y)) years.set(y, new Map())
-      const ms = years.get(y)!
-      ms.set(m, [...(ms.get(m) ?? []), b])
+    const years = (rs: RecruitBatch[]) => {
+      const ys = new Map<number, Map<number, RecruitBatch[]>>()
+      for (const b of rs) {
+        const d = batchMonth(b), y = d.year(), m = d.month() + 1
+        if (!ys.has(y)) ys.set(y, new Map())
+        const ms = ys.get(y)!
+        ms.set(m, [...(ms.get(m) ?? []), b])
+      }
+      return [...ys.entries()].sort((a, b) => b[0] - a[0]).map(([y, ms]) => ({ y, months: [...ms.entries()].sort((a, b) => b[0] - a[0]).map(([m, bs]) => ({ m, bs })) }))
     }
-    return [...years.entries()].sort((a, b) => b[0] - a[0]).map(([y, ms]) => ({ y, months: [...ms.entries()].sort((a, b) => b[0] - a[0]).map(([m, bs]) => ({ m, bs })) }))
-  }, [roots])
+    if (!hasFactory) return [{ f: 0, years: years(roots) }]
+    return [1, 2, 3].map((f) => ({ f, rs: roots.filter((b) => factoryCode(b) === f) })).filter((x) => x.rs.length > 0 || x.f < 3).map(({ f, rs }) => ({ f, years: years(rs) }))
+  }, [roots, hasFactory])
+  const sumOf = (bs: RecruitBatch[]) => bs.reduce((a, b) => a + (sum.get(b.id) ?? 0), 0)
   const groupRow = (id: number, label: string, n: number, depth: number, kids: boolean) => (
-    <div key={id} className={`otp-row${selected === id ? ' sel' : ''}`} style={{ paddingLeft: 6 + depth * 18 }} onClick={() => onSelect(id)}>
+    <div key={id} className={`otp-row${selected === id ? ' sel' : ''}${overKey === `g${id}` ? ' rbt-drop' : ''}`} style={{ paddingLeft: 6 + depth * 18 }} onClick={() => onSelect(id)}
+      {...(monthOf(id) ? dropProps(`g${id}`, () => canDropOnMonth(id), (d) => { const mo = monthOf(id)!; moveNode.mutate({ b: d, parentId: null, month: { y: mo.y, m: mo.m }, factory: mo.f >= 1 && mo.f <= 2 ? FACTORY_NAMES[mo.f - 1] : undefined }) })
+        : dropProps(`g${id}`, () => id <= -1_000_000 && -id % 1_000_000 === 0 && canDropOnFactory(Math.floor(-id / 1_000_000)), (d) => moveNode.mutate({ b: d, parentId: null, factory: FACTORY_NAMES[Math.floor(-id / 1_000_000) - 1] })))}>
       <span className="otv-chev" style={{ visibility: kids ? 'visible' : 'hidden' }} onClick={(e) => { e.stopPropagation(); fold(id) }}>
         <RightOutlined style={{ transition: 'transform .15s', transform: folded.has(id) ? 'none' : 'rotate(90deg)', fontSize: 11 }} />
       </span>
@@ -262,13 +326,18 @@ export function BatchTree({ batches, total, unassigned, selected, onSelect, read
           <span className="otp-ico" style={{ color: '#475467', background: 'rgba(71,84,103,.12)' }}><InboxOutlined /></span>
           <span className="otp-name">{t('rec.bt.all')}</span>{total ? <span className="otp-n">{total}</span> : null}
         </div>
-        {groups.map(({ y, months }) => (
-          <div key={y}>
-            {groupRow(yearNode(y), String(y), months.reduce((s, x) => s + x.bs.reduce((a, b) => a + (sum.get(b.id) ?? 0), 0), 0), 0, true)}
-            {(!!vis || !folded.has(yearNode(y))) && months.map(({ m, bs }) => (
-              <div key={m}>
-                {groupRow(monthNode(y, m), t('rec.bt.month', { m }), bs.reduce((a, b) => a + (sum.get(b.id) ?? 0), 0), 1, true)}
-                {(!!vis || !folded.has(monthNode(y, m))) && bs.sort((a, b) => b.id - a.id).map((b) => row(b, 2))}
+        {groups.map(({ f, years }) => (
+          <div key={f}>
+            {f > 0 && groupRow(factoryNode(f), factoryLabel(f, t), years.reduce((n, g) => n + g.months.reduce((s2, x) => s2 + sumOf(x.bs), 0), 0), 0, true)}
+            {(f === 0 || !!vis || !folded.has(factoryNode(f))) && years.map(({ y, months }) => (
+              <div key={y}>
+                {groupRow(yearNode(y, f), String(y), months.reduce((s2, x) => s2 + sumOf(x.bs), 0), f > 0 ? 1 : 0, true)}
+                {(!!vis || !folded.has(yearNode(y, f))) && months.map(({ m, bs }) => (
+                  <div key={m}>
+                    {groupRow(monthNode(y, m, f), t('rec.bt.month', { m }), sumOf(bs), f > 0 ? 2 : 1, true)}
+                    {(!!vis || !folded.has(monthNode(y, m, f))) && bs.sort((a, b) => b.id - a.id).map((b) => row(b, f > 0 ? 3 : 2))}
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -285,7 +354,7 @@ export function BatchTree({ batches, total, unassigned, selected, onSelect, read
   )
 }
 
-interface EditValues { name: string; department?: string; position?: string; headcount?: number | null; range?: [Dayjs | null, Dayjs | null] | null; parentId?: number | null; closeNote?: string }
+interface EditValues { factory?: string | null; name: string; department?: string; position?: string; headcount?: number | null; range?: [Dayjs | null, Dayjs | null] | null; parentId?: number | null; closeNote?: string }
 
 /** Thêm / sửa một đợt hoặc thư mục con; với nút đã có thì đổi được nút cha và đóng / mở lại. */
 function BatchEditModal({ batches, batch, parentId, onClose, onSaved }: { batches: RecruitBatch[]; batch?: RecruitBatch; parentId: number | null; onClose: () => void; onSaved: (id?: number) => void }) {
@@ -297,7 +366,7 @@ function BatchEditModal({ batches, batch, parentId, onClose, onSaved }: { batche
   const errText = (e: unknown) => { const { detail, code } = adminError(e); return t(`rec.err.${detail || code}`, { defaultValue: t('usr.err.generic') }) }
   const toInput = (v: EditValues, closed?: boolean): BatchInput => ({
     parentId: v.parentId ?? (batch ? batch.parentId : parentId), name: v.name, department: v.department || null, position: v.position || null, headcount: v.headcount ?? null,
-    fromDate: v.range?.[0]?.format('YYYY-MM-DD') ?? null, toDate: v.range?.[1]?.format('YYYY-MM-DD') ?? null, closed,
+    fromDate: v.range?.[0]?.format('YYYY-MM-DD') ?? null, toDate: v.range?.[1]?.format('YYYY-MM-DD') ?? null, factory: v.factory || null, closed,
     closeNote: closed ? (v.closeNote?.trim() || null) : null,
   })
   const save = useMutation({
@@ -319,7 +388,7 @@ function BatchEditModal({ batches, batch, parentId, onClose, onSaved }: { batche
       okLoading={save.isPending} onOk={() => form.validateFields().then((v) => save.mutate({ v }))}
       extra={batch ? <Button danger={batch.status === 'open'} onClick={() => form.validateFields().then((v) => save.mutate({ v, closed: batch.status === 'open' }))}>{t(batch.status === 'open' ? 'rec.bt.close' : 'rec.bt.reopen')}</Button> : undefined}>
       <Form form={form} layout="vertical" initialValues={batch ? {
-        name: batch.name, department: batch.department ?? undefined, position: batch.position ?? undefined, headcount: batch.headcount, parentId: batch.parentId, closeNote: batch.closeNote ?? undefined,
+        factory: batch.factory ?? undefined, name: batch.name, department: batch.department ?? undefined, position: batch.position ?? undefined, headcount: batch.headcount, parentId: batch.parentId, closeNote: batch.closeNote ?? undefined,
         range: batch.fromDate || batch.toDate ? [batch.fromDate ? dayjs(batch.fromDate) : null, batch.toDate ? dayjs(batch.toDate) : null] : null,
       } : undefined}>
         <Form.Item name="name" label={t(isRoot ? 'rec.bt.batchName' : 'rec.bt.folderName')} rules={[{ required: true, whitespace: true, max: 150 }]}><Input autoFocus placeholder={t(isRoot ? 'rec.bt.batchPh' : 'rec.bt.folderPh')} /></Form.Item>
@@ -328,6 +397,7 @@ function BatchEditModal({ batches, batch, parentId, onClose, onSaved }: { batche
           <Form.Item name="department" label={t('rec.department')} rules={[{ max: 100 }]} style={{ minWidth: 160 }}><Input /></Form.Item>
           <Form.Item name="headcount" label={t('rec.bt.headcount')}><InputNumber min={1} max={10000} style={{ width: 120 }} /></Form.Item>
         </Space>
+        {isRoot && <Form.Item name="factory" label={t('rec.bt.factory')} extra={batch ? t('rec.bt.factoryHint') : undefined}><Select allowClear placeholder={t('rec.bt.factoryPh')} options={FACTORY_NAMES.map((n) => ({ value: n, label: n }))} style={{ width: 200 }} /></Form.Item>}
         {isRoot && <Form.Item name="range" label={t('rec.bt.range')}><DatePicker.RangePicker allowEmpty={[true, true]} format="DD/MM/YYYY" /></Form.Item>}
         {batch && batch.parentId != null && (
           <Form.Item name="parentId" label={t('rec.bt.parent')}><TreeSelect treeData={parentTree} treeDefaultExpandAll showSearch treeNodeFilterProp="title" /></Form.Item>

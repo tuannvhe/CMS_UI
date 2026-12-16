@@ -242,7 +242,7 @@ export function OnboardingBlock({ app, ccGroups }: { app: RecruitApplication; cc
       </AppModal>
 
       <AppModal open={mailing} onClose={() => setMailing(false)} size="md" icon={<MailOutlined />} title={t('rec.ob.mail')} subtitle={t('rec.ob.mailHint')}
-        okText={t('rec.ob.send')} okDisabled={!toCandidate && cc.length === 0} okLoading={notify.isPending} onOk={() => notify.mutate()}
+        okText={t('rec.ob.send')} okDisabled={!toCandidate && cc.length === 0} okLoading={notify.isPending} onOk={() => { if (!notify.isPending) notify.mutate() }}
         extra={toCandidate && <Button icon={<EyeOutlined />} loading={previewQ.isPending} onClick={() => previewQ.mutate()}>{t('rec.ob.preview')}</Button>}>
         <Form layout="vertical">
           {lookups.data?.autoMail && <div className="cell-muted" style={{ marginBottom: 12 }}>{t('rec.mt.autoOb')}</div>}

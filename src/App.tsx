@@ -6,6 +6,7 @@ import { loginUrlFor } from './auth/nextUrl'
 import { ComingSoon } from './components/ComingSoon'
 import { ALL_PAGES, useCurrentNav } from './config/navigation'
 import AppShell from './layout/AppShell'
+import { ServerDownOverlay } from './components/ServerDownOverlay'
 import HomePage from './pages/HomePage'
 import HnHomePage from './pages/HnHomePage'
 import HnProfilePage from './pages/hn/HnProfilePage'
@@ -44,6 +45,11 @@ import AccessPage from './pages/system/AccessPage'
 import HrRecipientsPage from './pages/lines/HrRecipientsPage'
 import ExerciseSeasonsPage from './pages/evaluation/ExerciseSeasonsPage'
 import HolidaysPage from './pages/other/HolidaysPage'
+import CultureImportPage from './pages/other/CultureImportPage'
+import CultureViewPage from './pages/other/CultureViewPage'
+import CultureMyPage from './pages/other/CultureMyPage'
+import CultureQueryPage from './pages/other/CultureQueryPage'
+import CultureAnswerPage from './pages/other/CultureAnswerPage'
 import MealRegisterPage from './pages/meals/MealRegisterPage'
 import FoodVotePage from './pages/meals/FoodVotePage'
 import FoodVoteManagePage from './pages/meals/FoodVoteManagePage'
@@ -280,6 +286,11 @@ const IMPLEMENTED = new Set([
   '/other/swap-days',
   '/other/work-special',
   '/other/holidays',
+  '/other/culture-import',
+  '/other/culture-view',
+  '/other/culture-my',
+  '/other/culture-query',
+  '/other/culture-answer',
   '/meals/register',
   '/meals/vote',
   '/meals/vote/manage',
@@ -317,6 +328,8 @@ const IMPLEMENTED = new Set([
 
 export default function App() {
   return (
+    <>
+    <ServerDownOverlay />
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
@@ -394,6 +407,11 @@ export default function App() {
         <Route path="other/swap-days" element={<RequireAdmin><SwapDaysPage /></RequireAdmin>} />
         <Route path="other/work-special" element={<RequireAdmin><WorkSpecialPage /></RequireAdmin>} />
         <Route path="other/holidays" element={<RequireAdmin><HolidaysPage /></RequireAdmin>} />
+        <Route path="other/culture-import" element={<RequireAdmin><CultureImportPage /></RequireAdmin>} />
+        <Route path="other/culture-view" element={<RequireAdmin><CultureViewPage /></RequireAdmin>} />
+        <Route path="other/culture-my" element={<RequireStaff><CultureMyPage /></RequireStaff>} />
+        <Route path="other/culture-query" element={<RequireStaff><CultureQueryPage /></RequireStaff>} />
+        <Route path="other/culture-answer" element={<RequireAdmin><CultureAnswerPage /></RequireAdmin>} />
         <Route path="kpi" element={<RequireStaff><KpiOverviewPage /></RequireStaff>} />
         <Route path="kpi/departments" element={<RequireStaff><KpiDepartmentPage /></RequireStaff>} />
         <Route path="kpi/lines" element={<RequireStaff><KpiLinesPage /></RequireStaff>} />
@@ -495,5 +513,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   )
 }

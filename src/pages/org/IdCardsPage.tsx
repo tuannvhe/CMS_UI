@@ -28,18 +28,19 @@ import IdCardScanBox from './IdCardScanBox'
 import { SearchBox } from '../../components/SearchBox'
 import { AppModal } from '../../components/AppModal'
 import { EmployeePhoto } from '../../components/EmployeePhoto'
+import ReferrerPicker from './ReferrerPicker'
 import { foldFilter } from '../../utils/search'
 
 const WIDTH: Record<DraftField, number> = {
   startDate: 110, employeeId: 100, position: 140, department: 140, factory: 100, fullName: 190, dob: 110, gender: 70, ethnicity: 100,
-  address: 300, tempAddress: 260, newAddress: 300, idNo: 140, oldIdNo: 120, issueDate: 110, note: 160, bankName: 150, bankAccount: 170, fingerCode: 110, referrer: 180, title: 110, phone: 130, emergencyPhone: 150,
+  address: 300, tempAddress: 260, newAddress: 300, idNo: 140, oldIdNo: 120, issueDate: 110, note: 160, bankName: 150, bankAccount: 170, fingerCode: 190, referrer: 180, referrerCode: 120, title: 110, phone: 130, emergencyPhone: 150,
 }
-const MONO = new Set<DraftField>(['employeeId', 'idNo', 'oldIdNo', 'bankAccount', 'fingerCode', 'phone', 'emergencyPhone'])
+const MONO = new Set<DraftField>(['employeeId', 'idNo', 'oldIdNo', 'bankAccount', 'fingerCode', 'phone', 'emergencyPhone', 'referrerCode'])
 const MONO_STYLE = { fontFamily: 'ui-monospace, Consolas, monospace' }
 const fmtDate = (s: string | null) => (s ? dayjs(s).format('DD/MM/YYYY') : '')
 
 /** Các ô sửa được trực tiếp trên bảng Đã lưu (số CCCD, ngày sinh… lấy từ thẻ nên sửa trong hộp Sửa). */
-type ListEditKey = 'factory' | 'dob' | 'gender' | 'address' | 'issueDate' | 'startDate' | 'employeeId' | 'position' | 'department' | 'title' | 'fullName' | 'ethnicity' | 'newAddress' | 'tempAddress' | 'bankName' | 'bankAccount' | 'fingerCode' | 'referrer' | 'note' | 'phone' | 'emergencyPhone' | 'shiftType'
+type ListEditKey = 'factory' | 'dob' | 'gender' | 'address' | 'issueDate' | 'startDate' | 'employeeId' | 'position' | 'department' | 'title' | 'fullName' | 'ethnicity' | 'newAddress' | 'tempAddress' | 'bankName' | 'bankAccount' | 'fingerCode' | 'referrer' | 'referrerCode' | 'note' | 'phone' | 'emergencyPhone' | 'shiftType'
 const listBase = (r: IdCardRow, k: ListEditKey): string => {
   switch (k) {
     case 'startDate': return fmtDate(r.extra.startDate)
@@ -67,7 +68,7 @@ const listEditInput = (r: IdCardRow, e: Partial<Record<ListEditKey, string>>): I
       ...r.extra,
       startDate: date('startDate', r.extra.startDate), factory: g('factory', r.extra.factory),
       position: g('position', r.extra.position), department: g('department', r.extra.department), title: g('title', r.extra.title), ethnicity: g('ethnicity', r.extra.ethnicity),
-      tempAddress: g('tempAddress', r.extra.tempAddress), bankName: g('bankName', r.extra.bankName), fingerCode: g('fingerCode', r.extra.fingerCode), referrer: g('referrer', r.extra.referrer), phone: g('phone', r.extra.phone), emergencyPhone: g('emergencyPhone', r.extra.emergencyPhone),
+      tempAddress: g('tempAddress', r.extra.tempAddress), bankName: g('bankName', r.extra.bankName), fingerCode: g('fingerCode', r.extra.fingerCode), referrer: g('referrer', r.extra.referrer), referrerCode: g('referrerCode', r.extra.referrerCode), phone: g('phone', r.extra.phone), emergencyPhone: g('emergencyPhone', r.extra.emergencyPhone),
       shiftType: e.shiftType !== undefined ? (e.shiftType ? Number(e.shiftType) : null) : (r.extra.shiftType ?? null),
       bankAccount: e.bankAccount !== undefined ? (e.bankAccount.replace(/\D/g, '') || null) : (r.extra.bankAccount ?? null),
     },
@@ -75,6 +76,8 @@ const listEditInput = (r: IdCardRow, e: Partial<Record<ListEditKey, string>>): I
 }
 /** Nhãn ô trong khung chọn dưới ô quét: đậm, rõ hơn nhãn mặc định (xám nhạt). */
 const PRESET_LABEL = { fontSize: 12.5, fontWeight: 600, color: 'var(--ant-color-text, #1f1f1f)' }
+/** Ô mã vân tay của người cũ quay lại: bôi đỏ. */
+const OLD_STYLE = { background: 'rgba(255, 77, 79, 0.22)', color: '#a8071a', fontWeight: 600 }
 const DIRTY_STYLE = { background: 'rgba(250, 173, 20, 0.16)' }
 
 /** Dòng trống hoàn toàn (dòng cuối để dán / gõ tiếp). */
@@ -292,6 +295,20 @@ export default function IdCardsPage() {
     const h = setTimeout(() => { idCards.check(idsKey.split(',')).then((x) => setExisting(new Set(x))).catch(() => {}) }, 400)
     return () => clearTimeout(h)
   }, [idsKey, ready])
+  // Người cũ quay lại: tra thẻ đã lưu cùng CCCD + stb_FingerPrint → ô Mã vân tay bôi đỏ và hiện mã NV cũ / mã vân tay cũ (chỉ hiển thị, không tự điền, không lưu).
+  const [oldInfo, setOldInfo] = useState<Record<string, { employeeId: string | null; fingerCode: string | null }>>({})
+  useEffect(() => {
+    if (!ready || !idsKey) { setOldInfo({}); return }
+    let alive = true
+    const h = setTimeout(() => {
+      idCards.oldInfo(idsKey.split(',')).then((m) => {
+        if (!alive) return
+        setOldInfo(m)
+      }).catch(() => {})
+    }, 500)
+    return () => { alive = false; clearTimeout(h) }
+  }, [idsKey, ready])
+  const oldText = (idNo: string) => { const o = oldInfo[idNo]; return o ? `${o.employeeId || '—'} / ${o.fingerCode || '—'}` : '' }   // chỉ hiện mã: mã NV cũ / mã vân tay cũ
 
   // Đổi địa chỉ trên thẻ sang địa chỉ mới (máy chủ tra bảng sáp nhập lưu sẵn).
   const addrKey = useMemo(() => JSON.stringify([...new Set(rows.map((r) => r.address.trim()).filter((a) => a && !a.includes('�')))].sort()), [rows])
@@ -467,7 +484,12 @@ export default function IdCardsPage() {
     ...DRAFT_FIELDS.flatMap((field, col) => [{
       title: t(`idc.col.${field}`), key: field, width: WIDTH[field], fixed: undefined,
       render: (_: unknown, r: IdCardDraft, row: number) => field === 'newAddress' ? newAddressCell(r, row, col)
-        : field === 'position' || field === 'department' || field === 'ethnicity' || field === 'title' || field === 'bankName' ? (
+        : field === 'referrer' ? (
+        <ReferrerPicker variant="borderless" size="small" style={{ width: '100%' }} className="idc-cell" value={r.referrer} code={r.referrerCode}
+          onChange={(v) => setCell(r.key, 'referrer', v)} onCode={(c) => setCell(r.key, 'referrerCode', c)}>
+          <Input variant="borderless" size="small" data-cell={`${row}:${col}`} onPaste={(e) => onCellPaste(e, row, col)} onKeyDown={(e) => onCellKey(e, row, col)} />
+        </ReferrerPicker>
+      ) : field === 'position' || field === 'department' || field === 'ethnicity' || field === 'title' || field === 'bankName' ? (
         <AutoComplete variant="borderless" size="small" style={{ width: '100%' }} className="idc-cell" value={r[field]} options={field === 'position' ? roleOptions : field === 'ethnicity' ? ethOptions : field === 'title' ? erpM.titleOptions : field === 'bankName' ? BANK_OPTIONS : deptOptions}
           status={(field === 'position' && erpM.badPos(r.position)) || (field === 'department' && deptWarn(r.department)) ? 'warning' : undefined}
           filterOption={foldFilter()} onChange={(v: string) => setCell(r.key, field, v)}>
@@ -476,9 +498,11 @@ export default function IdCardsPage() {
       ) : (
         <Input variant="borderless" size="small" value={r[field]} data-cell={`${row}:${col}`} placeholder={field === 'employeeId' && !erpMode && !isBlank(r) ? t('idc.codeAuto') : undefined}
           status={errors.get(r.key)?.[field] || (field === 'idNo' && dupInGrid.has(r.idNo)) ? 'error' : undefined}
-          className={`idc-cell${errors.get(r.key)?.[field] ? ' idc-cell-err' : ''}`} style={MONO.has(field) ? MONO_STYLE : undefined}
+          className={`idc-cell${errors.get(r.key)?.[field] ? ' idc-cell-err' : ''}`}
+          style={MONO.has(field) ? (field === 'fingerCode' && oldInfo[r.idNo] ? { ...MONO_STYLE, ...OLD_STYLE } : MONO_STYLE) : undefined} title={field === 'fingerCode' ? oldText(r.idNo) || undefined : undefined}
           readOnly={field === 'factory'}
-          suffix={field === 'tempAddress' ? <TempAddressPicker value={r.tempAddress} onApply={(v) => setCell(r.key, 'tempAddress', v)} /> : undefined}
+          suffix={field === 'tempAddress' ? <TempAddressPicker value={r.tempAddress} onApply={(v) => setCell(r.key, 'tempAddress', v)} />
+            : field === 'fingerCode' && oldInfo[r.idNo] ? <span style={{ color: '#cf1322', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{oldText(r.idNo)}</span> : undefined}
           onChange={(e) => setCell(r.key, field, e.target.value)} onKeyDown={(e) => onCellKey(e, row, col)} onPaste={(e) => onCellPaste(e, row, col)} />
       ),
     }, ...(field === 'department' ? [codeGroupCol] : [])]),
@@ -630,7 +654,11 @@ export default function IdCardsPage() {
     { title: t('idc.col.tempAddress'), key: 'tempAddress', dataIndex: ['extra', 'tempAddress'], width: 220, render: editCell('tempAddress') },
     { title: t('idc.col.bankName'), key: 'bankName', dataIndex: ['extra', 'bankName'], width: 150, render: editCell('bankName', { options: BANK_OPTIONS }) },
     { title: t('idc.col.bankAccount'), key: 'bankAccount', width: 170, render: editCell('bankAccount', { mono: true }) },
-    { title: t('idc.col.referrer'), key: 'referrer', dataIndex: ['extra', 'referrer'], width: 170, render: editCell('referrer') },
+    { title: t('idc.col.referrer'), key: 'referrer', dataIndex: ['extra', 'referrer'], width: 200, render: (_: unknown, r: IdCardRow) => (
+      <ReferrerPicker variant="underlined" size="small" style={{ width: '100%', ...(edits[r.id]?.referrer !== undefined ? DIRTY_STYLE : {}) }} value={editVal(r, 'referrer')} code={editVal(r, 'referrerCode')}
+        onChange={(nv) => setEdit(r, 'referrer', nv ?? '')} onCode={(c) => setEdit(r, 'referrerCode', c)} />
+    ) },
+    { title: t('idc.col.referrerCode'), key: 'referrerCode', dataIndex: ['extra', 'referrerCode'], width: 130, render: editCell('referrerCode', { mono: true }) },
     { title: t('idc.col.note'), dataIndex: 'note', width: 160, render: editCell('note') },
     { title: t('idc.col.status'), key: 'job', width: 150, render: (_, r) => (r.job?.noShow
       ? <Tooltip title={[r.job.reason, r.job.at ? dayjs(r.job.at).format('DD/MM/YYYY HH:mm') : '', r.job.by].filter(Boolean).join(' · ')}><Tag color="red">{t('idc.noShow')}</Tag></Tooltip>

@@ -17,6 +17,7 @@ import { HrReviewCard } from './RecruitHrReview'
 import { printSlotList } from './RecruitPrint'
 import { InkImages, InkToggle, type InkPadHandle } from './InkPad'
 import { trData } from '../../utils/dataText'
+import { usePinnedColumns } from '../../components/PinnedColumns'
 
 /**
  * Người phỏng vấn (máy tính / tablet): lịch của mình, xem CV ngay trong lúc phỏng vấn và nhập đánh giá. Nút lớn, bố cục xếp dọc trên màn hẹp.
@@ -162,8 +163,8 @@ export default function RecruitInterviewsPage() {
   const dmy = (v?: string | null) => (v ? v.slice(0, 10).split('-').reverse().join('/') : '')
   const availCol = <T extends object>(get: (m: T) => string | null | undefined): ColumnsType<T>[number] => ({ title: t('rec.pf.availableFrom'), key: 'availFrom', width: 130, sorter: (a, b) => (get(a) ?? '9999').localeCompare(get(b) ?? '9999'), render: (_: unknown, m: T) => dmy(get(m)) || <span className="cell-muted">—</span> })
   const mineCols: ColumnsType<MyInterview> = [
-    { title: t('rec.when'), width: 170, render: (_: unknown, m) => time(m.interview.startAt), sorter: (a, b) => a.interview.startAt.localeCompare(b.interview.startAt), defaultSortOrder: 'ascend' },
-    { title: t('rec.fullName'), width: 260, render: (_: unknown, m) => who(m.application) },
+    { title: t('rec.when'), key: 'when', width: 170, render: (_: unknown, m) => time(m.interview.startAt), sorter: (a, b) => a.interview.startAt.localeCompare(b.interview.startAt), defaultSortOrder: 'ascend' },
+    { title: t('rec.fullName'), key: 'name', width: 260, render: (_: unknown, m) => who(m.application) },
     ...factCols<MyInterview>(),
     availCol<MyInterview>((m) => m.profile?.availableFrom),
     { title: t('rec.round'), width: 160, render: (_: unknown, m) => where(m.interview) },
@@ -171,8 +172,8 @@ export default function RecruitInterviewsPage() {
     { title: '', width: 150, render: (_: unknown, m) => <Button type={canEvaluate(m) ? 'primary' : 'default'} onClick={() => setActive(m)}>{t(canEvaluate(m) ? 'rec.evaluateShort' : 'rec.open')}</Button> },
   ]
   const allCols: ColumnsType<AllInterview> = [
-    { title: t('rec.when'), width: 170, render: (_: unknown, m) => time(m.interview.startAt), sorter: (a, b) => a.interview.startAt.localeCompare(b.interview.startAt), defaultSortOrder: 'ascend' },
-    { title: t('rec.fullName'), width: 260, render: (_: unknown, m) => who(m.application) },
+    { title: t('rec.when'), key: 'when', width: 170, render: (_: unknown, m) => time(m.interview.startAt), sorter: (a, b) => a.interview.startAt.localeCompare(b.interview.startAt), defaultSortOrder: 'ascend' },
+    { title: t('rec.fullName'), key: 'name', width: 260, render: (_: unknown, m) => who(m.application) },
     ...(salaryOk ? [{
       title: <Space size={6}>{t('rg.sal.col')}<Button type="text" size="small" aria-label={t(showSal ? 'rg.sal.hide' : 'rg.sal.show')} title={t(showSal ? 'rg.sal.hide' : 'rg.sal.show')} icon={showSal ? <EyeOutlined /> : <EyeInvisibleOutlined />} loading={showSal && salQ.isFetching} onClick={(e) => { e.stopPropagation(); setShowSal((v) => !v) }} /></Space>,
       key: 'salary', width: 260,
@@ -190,6 +191,9 @@ export default function RecruitInterviewsPage() {
     { title: t('rec.panel'), width: 460, render: (_: unknown, m) => <Space size={4} wrap>{panelWithoutHrDup(m.interview.panel, m.hrReviews).map((p) => <Tooltip key={p.id} title={evalTip(t, p.scores, p)} overlayStyle={{ whiteSpace: 'pre-line', maxWidth: 420 }}><Tag color={resTone(p.result)}>{p.interviewerName ?? p.interviewerId}{p.scores ? ` · ${SCORE_CRITERIA.reduce((n, k) => n + p.scores![k], 0)}` : ''}</Tag></Tooltip>)}{hrTags(m.hrReviews)}</Space> },
     { title: '', width: 110, render: (_: unknown, m) => <Button onClick={() => setViewing(m)}>{t('rec.open')}</Button> },
   ]
+  // Ghim cột kiểu Excel (nhớ theo trình duyệt); mặc định ghim cột Tên + ảnh ứng viên
+  const mineView = usePinnedColumns<MyInterview>('recruit.interviews.mine', mineCols, ['name'])
+  const allView = usePinnedColumns<AllInterview>('recruit.interviews.all', allCols, ['name'])
 
   return (
     <div className="page wide">
@@ -231,9 +235,9 @@ export default function RecruitInterviewsPage() {
         </div>
       )}
       {layout === 'table' ? (all
-        ? <DataTable<AllInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={qa.isLoading} columns={allCols} dataSource={allItems} pagination={{ pageSize: 50, showSizeChanger: false }}
+        ? <DataTable<AllInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={qa.isLoading} columns={allView.columns} dataSource={allItems} pagination={{ pageSize: 50, showSizeChanger: false }}
             onRow={(m) => ({ onClick: () => setViewing(m), style: { cursor: 'pointer' } })} locale={{ emptyText: qa.isError ? t('usr.err.generic') : t('rec.emptyInterviews') }} />
-        : <DataTable<MyInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={q.isLoading} columns={mineCols} dataSource={items} pagination={{ pageSize: 50, showSizeChanger: false }}
+        : <DataTable<MyInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={q.isLoading} columns={mineView.columns} dataSource={items} pagination={{ pageSize: 50, showSizeChanger: false }}
             onRow={(m) => ({ onDoubleClick: () => setActive(m) })} locale={{ emptyText: q.isError ? t('usr.err.generic') : t('rec.emptyInterviews') }} />
       ) : all ? (allItems.length === 0 ? <Empty description={qa.isError ? t('usr.err.generic') : t('rec.emptyInterviews')} /> : (
         <Row gutter={[16, 16]}>

@@ -11,7 +11,7 @@ export interface LabelValue { label: string; value: string }
 export interface EvaluationDetail {
   employeeId: string; fullName: string; position: string; department: string; startWork: string | null; dateRate: string; typeRate: string
   rounds: EvaluationRound[]; scores: ScoreRow[]; attendance: LabelValue[]; comments: LabelValue[]
-  other: Record<string, string>; myRound: number | null; canEdit: boolean
+  other: Record<string, string>; myRound: number | null; canEdit: boolean; photoUrl?: string | null
 }
 
 export interface EvaluationSubmission {

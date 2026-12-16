@@ -20,6 +20,9 @@ export const canBatchSchedule = (a: RecruitApplication) => ['new', 'to_schedule'
 /** Hồ sơ đang có lịch phỏng vấn chờ (scheduled) thì thêm người phỏng vấn được. */
 export const canBatchAddPeople = (a: RecruitApplication) => a.status === 'scheduled'
 
+/** Hồ sơ đang "Chờ bộ phận đánh giá" (screening) thì thu hồi đánh giá được. */
+export const canBatchRevoke = (a: RecruitApplication) => a.status === 'screening'
+
 interface Props { open: boolean; onClose: () => void; apps: RecruitApplication[]; onDone: () => void }
 
 const errKey = (e: unknown) => { const { detail, code } = adminError(e); return detail || code }

@@ -44,7 +44,7 @@ export default function IdCardLookupPage() {
     try {
       const res = await idCardLookup.setShift(r.id, v)
       if (res.erp === 'failed') toast.error(t('icl.shift.erpFailed', { err: res.error ?? '' }))
-      else toast.success(t(res.erp === 'updated' ? 'icl.shift.savedErp' : 'icl.shift.saved'))
+      else toast.success(t(res.erp === 'queued' ? 'icl.shift.savedErp' : 'icl.shift.saved'))
       await qc.invalidateQueries({ queryKey: ['id-card-lookup'] })
     } catch { toast.error(t('icl.shift.err')) } finally { setSavingShift(null) }
   }

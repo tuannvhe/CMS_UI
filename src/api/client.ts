@@ -1,6 +1,7 @@
 import axios from 'axios'
 import i18n from '../i18n'
 import { loginUrlFor } from '../auth/nextUrl'
+import { reportServerDown } from './serverDown'
 
 // Bản cũ lưu token ở localStorage: xóa đi để không còn token nào nằm lại trong trình duyệt
 try { localStorage.removeItem('cmsvn_token') } catch { /* bỏ qua */ }
@@ -20,6 +21,8 @@ api.interceptors.response.use(
   (error) => {
     // Phiên hết hạn / bị thu hồi → về trang đăng nhập (riêng các lời gọi đăng nhập / OTP / kiểm tra phiên ban đầu thì để nơi gọi tự xử lý)
     const url: string = error.config?.url ?? ''
+    // Máy chủ không trả lời (tắt / bảo trì): để lớp phủ bảo trì kiểm tra và hiện trang bảo trì
+    if (error.response ? [502, 503, 504].includes(error.response.status) : error.code === 'ERR_NETWORK') reportServerDown()
     if (error.response?.status === 401 && !url.includes('/auth/') && window.location.pathname !== '/login') window.location.assign(loginUrlFor(window.location.pathname + window.location.search))
     return Promise.reject(error)
   },

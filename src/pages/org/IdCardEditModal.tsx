@@ -9,6 +9,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
 import { SHIFT_TYPES, SITE_FACTORY, type IdCardInput, type IdCardRow } from '../../api/idCards'
 import TempAddressPicker from './TempAddressPicker'
+import ReferrerPicker from './ReferrerPicker'
 import { useErpMasters } from './erpMasters'
 import OrgDeptFields from './OrgDeptFields'
 import { foldFilter } from '../../utils/search'
@@ -16,7 +17,7 @@ import { foldFilter } from '../../utils/search'
 interface Values {
   employeeId: string; fullName: string; dob: Dayjs | null; gender: string; ethnicity: string
   address: string; tempAddress: string; newAddress: string; startDate: Dayjs | null; position: string; department: string; factory: string
-  issueDate: Dayjs | null; note: string; bankName: string; bankAccount: string; fingerCode: string; referrer: string; title: string; phone: string; emergencyPhone: string; shiftType: number | null
+  issueDate: Dayjs | null; note: string; bankName: string; bankAccount: string; fingerCode: string; referrer: string; referrerCode: string; title: string; phone: string; emergencyPhone: string; shiftType: number | null
 }
 const d = (s: string | null) => (s ? dayjs(s) : null)
 const iso = (v: Dayjs | null) => (v ? v.format('YYYY-MM-DD') : null)
@@ -34,7 +35,7 @@ export default function IdCardEditModal({ row, saving, onClose, onSave }: { row:
       employeeId: txt(row.employeeId), fullName: row.fullName, dob: d(row.dob), gender: txt(row.gender), ethnicity: txt(row.extra.ethnicity),
       address: txt(row.address), tempAddress: txt(row.extra.tempAddress),
       newAddress: txt(row.newAddress), startDate: d(row.extra.startDate), position: txt(row.extra.position), department: txt(row.extra.department),
-      factory: txt(row.extra.factory), issueDate: d(row.issueDate), note: txt(row.note), bankName: txt(row.extra.bankName), bankAccount: txt(row.extra.bankAccount), fingerCode: txt(row.extra.fingerCode), referrer: txt(row.extra.referrer), title: txt(row.extra.title), phone: txt(row.extra.phone), emergencyPhone: txt(row.extra.emergencyPhone), shiftType: row.extra.shiftType ?? null,
+      factory: txt(row.extra.factory), issueDate: d(row.issueDate), note: txt(row.note), bankName: txt(row.extra.bankName), bankAccount: txt(row.extra.bankAccount), fingerCode: txt(row.extra.fingerCode), referrer: txt(row.extra.referrer), referrerCode: txt(row.extra.referrerCode), title: txt(row.extra.title), phone: txt(row.extra.phone), emergencyPhone: txt(row.extra.emergencyPhone), shiftType: row.extra.shiftType ?? null,
     })
   }, [row, form])
 
@@ -47,7 +48,7 @@ export default function IdCardEditModal({ row, saving, onClose, onSave }: { row:
       extra: {
         startDate: iso(v.startDate), position: s(v.position), department: s(v.department), factory: s(v.factory), ethnicity: s(v.ethnicity),
         birthPlace: row.extra.birthPlace ?? null, birthRegPlace: row.extra.birthRegPlace ?? null,   // không còn nhập, giữ giá trị cũ
-        tempAddress: s(v.tempAddress), bankName: s(v.bankName), bankAccount: v.bankAccount.replace(/\D/g, '') || null, fingerCode: s(v.fingerCode), referrer: s(v.referrer), title: s(v.title), phone: s(v.phone), emergencyPhone: s(v.emergencyPhone), shiftType: v.shiftType ?? null,
+        tempAddress: s(v.tempAddress), bankName: s(v.bankName), bankAccount: v.bankAccount.replace(/\D/g, '') || null, fingerCode: s(v.fingerCode), referrer: s(v.referrer), referrerCode: s(v.referrerCode), title: s(v.title), phone: s(v.phone), emergencyPhone: s(v.emergencyPhone), shiftType: v.shiftType ?? null,
       },
     })
   }
@@ -93,7 +94,10 @@ export default function IdCardEditModal({ row, saving, onClose, onSave }: { row:
             <Form.Item name="issueDate" label={L('issueDate')}>{date}</Form.Item>
             <Form.Item name="phone" label={L('phone')} rules={[{ pattern: /^\s*\+?[\d\s.-]{8,20}\s*$/, message: L('phone') }]}><Input inputMode="tel" style={mono} /></Form.Item>
             <Form.Item name="emergencyPhone" label={L('emergencyPhone')} rules={[{ pattern: /^\s*\+?[\d\s.-]{8,20}\s*$/, message: L('emergencyPhone') }]}><Input inputMode="tel" style={mono} /></Form.Item>
-            <Form.Item name="referrer" label={L('referrer')} rules={[{ max: 100 }]}><Input /></Form.Item>
+            <Form.Item name="referrer" label={L('referrer')} rules={[{ max: 100 }]}>
+              <ReferrerPicker code={form.getFieldValue('referrerCode')} onCode={(c) => form.setFieldValue('referrerCode', c)} />
+            </Form.Item>
+            <Form.Item name="referrerCode" label={L('referrerCode')} rules={[{ max: 20 }]}><Input style={mono} /></Form.Item>
           </div>
         ))}
         {sec(t('idc.sec.bank'), (

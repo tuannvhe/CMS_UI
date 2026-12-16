@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Avatar, Button, Checkbox, DatePicker, Form, Input, Popconfirm, Radio, Select, Space, Modal, Switch, Tabs, Tag, Upload } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { DeleteOutlined, CalendarOutlined, CheckCircleOutlined, DownloadOutlined, FilePdfOutlined, PauseCircleOutlined, PlusOutlined, SendOutlined, SolutionOutlined, StopOutlined, TeamOutlined, UnorderedListOutlined, UploadOutlined, UserAddOutlined, FileExcelOutlined } from '@ant-design/icons'
+import { DeleteOutlined, RollbackOutlined, CalendarOutlined, CheckCircleOutlined, DownloadOutlined, FilePdfOutlined, PauseCircleOutlined, PlusOutlined, SendOutlined, SolutionOutlined, StopOutlined, TeamOutlined, UnorderedListOutlined, UploadOutlined, UserAddOutlined, FileExcelOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -19,7 +19,7 @@ import { bumpPhoto, CandidatePhoto, CvPane, evalUntil, EditEvaluationButton, Ext
 import { RecruitBulkModal } from './RecruitBulkModal'
 import { PhotoPasteButton } from './RecruitPhotoPaste'
 import { CcGroupsModal, PickGroups } from './RecruitCcGroups'
-import { BatchAddPeopleModal, BatchScheduleModal, BatchSendModal, canBatchAddPeople, canBatchSchedule, canBatchSend } from './RecruitBatchModals'
+import { BatchAddPeopleModal, BatchScheduleModal, BatchSendModal, canBatchAddPeople, canBatchRevoke, canBatchSchedule, canBatchSend } from './RecruitBatchModals'
 import { BlacklistButton, BlacklistPanel, DuplicateCheck } from './RecruitBlacklist'
 import { OnboardingBlock, OnboardingPanel } from './RecruitOnboarding'
 import { CorrectFinalButton, ResultMailButton } from './RecruitResultMail'
@@ -177,6 +177,18 @@ export default function RecruitPage() {
   })
   const delApp = useMutation({ mutationFn: (id: number) => recruit.deleteApplication(id), onSuccess: (_r, id) => { setOpenId(null); setPicked((p) => p.filter((x) => x !== id)); msg.success(t('rec.del.done', { n: 1 })); refresh() }, onError })
   const delCv = useMutation({ mutationFn: (v: { id: number; fileId: number }) => recruit.deleteCv(v.id, v.fileId), onSuccess: done(t('rec.del.cvDone')), onError })
+  const revokeMany = useMutation({
+    mutationFn: async (ids: number[]) => {
+      let revoked = 0; const failed: { id: number; name: string; reason: string }[] = []
+      for (let i = 0; i < ids.length; i += 20) { const r = await recruit.revokeMany(ids.slice(i, i + 20)); revoked += r.revoked; failed.push(...r.failed) }
+      return { revoked, failed }
+    },
+    onSuccess: (r) => {
+      if (r.revoked > 0) { msg.success(t('rec.batch.revokedOk', { n: r.revoked })); setPicked([]); refresh() }
+      if (r.failed.length > 0) msg.error({ title: t('rec.batch.someFailed', { n: r.failed.length }), description: r.failed.slice(0, 4).map((f) => `${f.name}: ${t(`rec.err.${f.reason}`, { defaultValue: t(`rec.batch.revokeErr.${f.reason}`, { defaultValue: f.reason }) })}`).join(' · ') })
+    },
+    onError,
+  })
   const delMany = useMutation({
     mutationFn: async (ids: number[]) => {
       const deleted: number[] = []; const failed: { id: number; reason: string }[] = []
@@ -352,6 +364,9 @@ export default function RecruitPage() {
                     <Button type="primary" icon={<SendOutlined />} disabled={!pickedApps.some(canBatchSend)} onClick={() => setBatch('send')}>{t('rec.batch.send', { n: pickedApps.filter(canBatchSend).length })}</Button>
                     <Button type="primary" icon={<CalendarOutlined />} disabled={!pickedApps.some(canBatchSchedule)} onClick={() => setBatch('schedule')}>{t('rec.batch.schedule', { n: pickedApps.filter(canBatchSchedule).length })}</Button>
                     <Button icon={<UserAddOutlined />} disabled={!pickedApps.some(canBatchAddPeople)} onClick={() => setBatch('people')}>{t('rec.batch.addPeople', { n: pickedApps.filter(canBatchAddPeople).length })}</Button>
+                    <Popconfirm title={t('rec.batch.revokeAsk', { n: pickedApps.filter(canBatchRevoke).length })} description={t('rec.batch.revokeHint')} okText={t('rec.batch.revoke')} disabled={!pickedApps.some(canBatchRevoke)} onConfirm={() => revokeMany.mutate(pickedApps.filter(canBatchRevoke).map((r) => r.id))}>
+                      <Button icon={<RollbackOutlined />} loading={revokeMany.isPending} disabled={!pickedApps.some(canBatchRevoke)}>{t('rec.batch.revokeBtn', { n: pickedApps.filter(canBatchRevoke).length })}</Button>
+                    </Popconfirm>
                     <MailBulkButton apps={pickedApps} onDone={() => { setPicked([]); refresh() }} />
                     <Popconfirm title={t('rec.del.title')} description={t('rec.del.warn')} okText={t('rec.del.ok')} okButtonProps={{ danger: true }} disabled={!pickedApps.some((r) => r.status === 'new')} onConfirm={() => delMany.mutate(pickedApps.filter((r) => r.status === 'new').map((r) => r.id))}>
                       <Button danger icon={<DeleteOutlined />} loading={delMany.isPending} disabled={!pickedApps.some((r) => r.status === 'new')}>{t('rec.del.picked', { n: pickedApps.filter((r) => r.status === 'new').length })}</Button>

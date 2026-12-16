@@ -19,6 +19,8 @@ export interface IdCardExtra {
   fingerCode?: string | null
   /** Người giới thiệu / nhà cung cấp */
   referrer?: string | null
+  /** Mã NV người giới thiệu (cột ReferrerCode) */
+  referrerCode?: string | null
   /** Chức danh trên màn nhân sự CMS (OP, Staff, AM, M…); trống mà bộ phận có Part thì coi là OP */
   title?: string | null
   /** Số điện thoại (cột Phone) */
@@ -81,6 +83,8 @@ function saveBlob(res: { data: Blob; headers: Record<string, unknown> }, fallbac
 export const idCards = {
   state: () => api.get<IdCardState>(`${base}/state`).then((r) => r.data),
   list: (f: IdCardFilter) => api.get<IdCardRow[]>(base, { params: { q: f.q || undefined, from: f.from, to: f.to, site: f.site, status: f.status } }).then((r) => r.data),
+  /** Người cũ quay lại: { idNo: { employeeId: mã NV cũ, fingerCode: mã vân tay cũ } } (tra thẻ đã lưu + stb_FingerPrint). */
+  oldInfo: (idNos: string[]) => api.post<Record<string, { employeeId: string | null; fingerCode: string | null }>>(`${base}/old-info`, { idNos }).then((r) => r.data),
   check: (idNos: string[]) => api.post<string[]>(`${base}/check`, { idNos }).then((r) => r.data),
   save: (items: IdCardInput[]) => api.post<{ added: number; updated: number; assigned: IdCardAssigned[] | null; renamed?: { row: number; name: string }[] | null }>(base, { items }).then((r) => r.data),
   /** Cấp mã NV ngay khi quét một thẻ (giữ chỗ ở máy chủ, an toàn khi nhiều máy quét cùng lúc); existing = số CCCD này đã có mã từ trước. */
@@ -116,16 +120,23 @@ export const idCards = {
   exportPhotos: async (f: IdCardFilter) => saveBlob(await api.post<Blob>(`${base}/export-photos`, { q: f.q || null, from: f.from ?? null, to: f.to ?? null, site: f.site ?? null, status: f.status ?? null }, { responseType: 'blob', timeout: 300000 }), 'CCCD_photos.zip'),
   /** Màu nền từng ô bảng Đã lưu: { "<id dòng>": { "<cột>": "#RRGGBB" } } (chỉ dòng có tô màu); lưu chung trong CSDL. */
   cellColors: () => api.get<Record<string, Record<string, string>>>(`${base}/cell-colors`).then((r) => r.data),
+  /** Gợi ý ô Người giới thiệu / NCC: nhân viên + giá trị đã dùng; q lọc theo tên / mã. */
+  referrers: (q?: string) => api.get<IdCardReferrer[]>(`${base}/referrers`, { params: { q: q || undefined } }).then((r) => r.data),
+  /** Tìm nhân viên nội bộ theo tên / mã NV (từ 2 ký tự) để chọn người giới thiệu. */
+  referrerEmployees: (q: string) => api.get<IdCardReferrer[]>(`${base}/referrers/employees`, { params: { q } }).then((r) => r.data),
   setCellColors: (cells: CellColorChange[]) => api.put(`${base}/cell-colors`, { cells }).then(() => undefined),
   /** columns = khoá các cột cần xuất (xem EXPORT_COLUMNS); bỏ trống = mọi cột thường dùng. */
   exportXlsx: async (f: IdCardFilter, photos = true, columns?: string[]) => saveBlob(await api.post<Blob>(`${base}/export`, { q: f.q || null, from: f.from ?? null, to: f.to ?? null, site: f.site ?? null, status: f.status ?? null, photos, columns: columns?.length ? columns : null }, { responseType: 'blob', timeout: 180000 }), 'CCCD.xlsx'),
 }
 
+/** Một gợi ý người giới thiệu: kind 'emp' = nhân viên, 'used' = giá trị đã dùng (gồm NCC). */
+export interface IdCardReferrer { name: string; code: string | null; kind: string }
+
 /** Một thay đổi màu ô: color null = xoá màu. */
 export interface CellColorChange { id: number; field: string; color: string | null }
 /** Cột của bảng Đã lưu có thể tô màu (khoá khớp IdCardCellColors.Fields ở máy chủ) và bảng màu (pastel, chữ đen vẫn đọc rõ). */
 export const CELL_FIELDS = ['startDate', 'employeeId', 'fingerCode', 'phone', 'emergencyPhone', 'position', 'department', 'team', 'part', 'erpDept', 'title', 'factory',
-  'fullName', 'dob', 'gender', 'ethnicity', 'address', 'newAddress', 'idNo', 'oldIdNo', 'issueDate', 'issuePlace', 'tempAddress', 'bankName', 'bankAccount', 'referrer', 'note', 'job', 'at']
+  'fullName', 'dob', 'gender', 'ethnicity', 'address', 'newAddress', 'idNo', 'oldIdNo', 'issueDate', 'issuePlace', 'tempAddress', 'bankName', 'bankAccount', 'referrer', 'referrerCode', 'note', 'job', 'at']
 export const CELL_COLORS = ['#FFF2A8', '#C6EFCE', '#FFC7CE', '#BDD7EE', '#FFD8A8', '#E4D0F5', '#B7E4E0', '#D9D9D9']
 
 /** Các trường có thể chọn khi xuất Excel (khoá khớp với IdCardExcel.Columns ở máy chủ; thứ tự = thứ tự cột trong file). optional = mặc định không tích. */
@@ -138,7 +149,7 @@ export const EXPORT_COLUMNS: { key: string; group: (typeof EXPORT_GROUPS)[number
   { key: 'issueDate', group: 'personal' }, { key: 'issuePlace', group: 'personal' },
   { key: 'address', group: 'address' }, { key: 'newAddress', group: 'address' }, { key: 'tempAddress', group: 'address' },
   { key: 'birthPlace', group: 'address', optional: true }, { key: 'birthRegPlace', group: 'address', optional: true },
-  { key: 'bankName', group: 'bank' }, { key: 'bankAccount', group: 'bank' }, { key: 'fingerCode', group: 'bank' }, { key: 'referrer', group: 'bank' },
+  { key: 'bankName', group: 'bank' }, { key: 'bankAccount', group: 'bank' }, { key: 'fingerCode', group: 'bank' }, { key: 'referrer', group: 'bank' }, { key: 'referrerCode', group: 'bank' },
   { key: 'note', group: 'other' }, { key: 'status', group: 'other' }, { key: 'noShowReason', group: 'other' },
   { key: 'createdAt', group: 'other' }, { key: 'createdBy', group: 'other' }, { key: 'updatedAt', group: 'other' }, { key: 'updatedBy', group: 'other' },
 ]
@@ -205,6 +216,8 @@ export interface IdCardDraft {
   newAddressFrom?: string
   startDate: string; position: string; department: string; factory: string; ethnicity: string; tempAddress: string
   bankName: string; bankAccount: string; fingerCode: string; referrer: string; title: string
+  /** Mã NV người giới thiệu (cuối lưới để không lệch thứ tự cột khi dán từ Excel) */
+  referrerCode: string
   /** Số điện thoại và số liên hệ khẩn cấp (như màn Đã lưu; nhập tay, không có trong mã QR) */
   phone: string; emergencyPhone: string
   /** Mã bộ phận 1–9 do người dùng chọn; '' = tự đoán theo bộ phận + vị trí */
@@ -216,12 +229,12 @@ export const newDraftKey = () => `r${Date.now()}_${seq++}`
 
 /** Thứ tự cột trên lưới, cũng là thứ tự cột khi dán từ Excel (theo bảng nhập nhân sự: ngày vào làm, mã NV, vị trí, bộ phận, nhà máy, họ tên…). */
 export const DRAFT_FIELDS = ['bankName', 'bankAccount', 'fingerCode', 'employeeId', 'position', 'department', 'factory', 'fullName', 'dob', 'gender', 'ethnicity',
-  'address', 'tempAddress', 'newAddress', 'idNo', 'oldIdNo', 'issueDate', 'note', 'startDate', 'referrer', 'title', 'phone', 'emergencyPhone'] as const
+  'address', 'tempAddress', 'newAddress', 'idNo', 'oldIdNo', 'issueDate', 'note', 'startDate', 'referrer', 'title', 'phone', 'emergencyPhone', 'referrerCode'] as const
 export type DraftField = (typeof DRAFT_FIELDS)[number]
 
 export const emptyDraft = (): IdCardDraft => ({
   key: newDraftKey(), employeeId: '', idNo: '', oldIdNo: '', fullName: '', dob: '', gender: '', address: '', newAddress: '', issueDate: '', note: '',
-  startDate: '', position: '', department: '', factory: '', ethnicity: '', tempAddress: '', bankName: '', bankAccount: '', fingerCode: '', referrer: '', title: '', phone: '', emergencyPhone: '', codeGroup: '',
+  startDate: '', position: '', department: '', factory: '', ethnicity: '', tempAddress: '', bankName: '', bankAccount: '', fingerCode: '', referrer: '', title: '', phone: '', emergencyPhone: '', referrerCode: '', codeGroup: '',
 })
 /** Dòng chưa có số CCCD (mới dán thông tin nhân sự từ Excel, chờ quét thẻ): không lưu, không báo lỗi. */
 export const isPending = (r: IdCardDraft) => !r.idNo && !r.oldIdNo
@@ -330,7 +343,7 @@ export const draftToInput = (r: IdCardDraft, site?: 'HY' | 'BN'): IdCardInput =>
     startDate: toIsoDate(r.startDate) ?? null, position: r.position.trim() || null, department: r.department.trim() || null,
     factory: (site && resolveSite(r.factory, r.department) !== site ? SITE_FACTORY[site] : r.factory.trim()) || null,
     ethnicity: r.ethnicity.trim() || null, tempAddress: r.tempAddress.trim() || null,
-    bankName: r.bankName.trim() || null, bankAccount: r.bankAccount.replace(/\D/g, '') || null, fingerCode: r.fingerCode.trim() || null, referrer: r.referrer.trim() || null,
+    bankName: r.bankName.trim() || null, bankAccount: r.bankAccount.replace(/\D/g, '') || null, fingerCode: r.fingerCode.trim() || null, referrer: r.referrer.trim() || null, referrerCode: r.referrerCode.trim() || null,
     title: r.title.trim() || null, phone: r.phone.trim() || null, emergencyPhone: r.emergencyPhone.trim() || null,
   },
 })

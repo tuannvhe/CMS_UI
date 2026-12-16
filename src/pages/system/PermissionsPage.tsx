@@ -39,7 +39,7 @@ export default function PermissionsPage() {
 
   const dirty = useMemo(() => (access.data?.pages ?? []).some((p) => draft[p.key] !== undefined && draft[p.key] !== p.allowed), [access.data, draft])
   const refresh = () => qc.invalidateQueries({ queryKey: ['perm'] })
-  const onError = (e: unknown) => msg.error(adminError(e).code === 'table_missing' ? t('sys.err.noTable') : t('sys.err.generic'))
+  const onError = (e: unknown) => msg.error(adminError(e).code === 'table_missing' ? t('sys.err.noTable') : adminError(e).detail === 'email_required' ? t('sys.err.emailRequired') : t('sys.err.generic'))
 
   const save = useMutation({ mutationFn: () => permissions.save(selected!, draft), onSuccess: () => { msg.success(t('sys.saved')); refresh() }, onError })
   const reset = useMutation({ mutationFn: () => permissions.reset(selected!), onSuccess: () => { msg.success(t('sys.resetDone')); refresh() }, onError })
@@ -188,7 +188,7 @@ function UserGrantsCard() {
     enabled: !!editing?.isNew && dSearch.trim().length >= 2,
   })
   const label = (key: string) => { const p = ALL_PAGES.find((x) => x.key === key); return p ? t(p.labelKey) : t(`sys.pageKey.${key}`, { defaultValue: key }) }
-  const errText = (e: unknown) => (adminError(e).code === 'table_missing' ? t('sys.err.noTable') : t('sys.err.generic'))
+  const errText = (e: unknown) => (adminError(e).code === 'table_missing' ? t('sys.err.noTable') : adminError(e).detail === 'email_required' ? t('sys.err.emailRequired') : t('sys.err.generic'))
   const save = useMutation({
     mutationFn: (v: { userId: string; pages: string[] }) => permissions.saveUser(v.userId, v.pages),
     onSuccess: () => { msg.success(t('sys.saved')); setEditing(null); setSearch(''); qc.invalidateQueries({ queryKey: ['perm', 'users'] }) },

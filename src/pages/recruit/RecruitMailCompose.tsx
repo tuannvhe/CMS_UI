@@ -92,7 +92,7 @@ export function MailComposeModal({ app, onClose, initialKey }: { app: RecruitApp
   const missing = d ? d.fields.filter((f) => !(values[f] ?? d.values[f] ?? '').trim()) : []
   return (
     <AppModal open onClose={onClose} size="screen" icon={<MailOutlined />} title={t('rec.mt.title')} subtitle={`${app.fullName} · ${app.email ?? ''}`}
-      okText={t('rec.mt.send')} okLoading={send.isPending} okDisabled={!d || missing.length > 0} onOk={() => send.mutate()}
+      okText={t('rec.mt.send')} okLoading={send.isPending} okDisabled={!d || missing.length > 0} onOk={() => { if (!send.isPending) send.mutate() }}
       extra={missing.length > 0 ? <Tag color="orange">{t('rec.mt.missing', { n: missing.length })}</Tag> : null}>
       <Row gutter={20}>
         <Col xs={24} lg={9}>

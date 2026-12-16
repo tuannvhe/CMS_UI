@@ -13,6 +13,7 @@ import { fmtDate } from '../../utils/format'
 import { useToast } from '../../hooks/useToast'
 import { printEvaluationSheet } from '../../utils/printEvaluation'
 import { trData } from '../../utils/dataText'
+import { UserAvatar } from '../../components/UserAvatar'
 
 const day = (s: string | null) => (s ? fmtDate(dayjs(s)) : '')
 const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase()
@@ -230,7 +231,7 @@ function Reference({ d, own, t }: { d: EvaluationDetail; own: string[]; t: Tfn }
 function Hero({ d, t }: { d: EvaluationDetail; t: Tfn }) {
   return (
     <div className="eva-hero">
-      <div className="eva-avatar">{initials(d.fullName) || '?'}</div>
+      <div className="eva-avatar">{d.photoUrl ? <UserAvatar name={d.fullName} size={52} src={d.photoUrl} /> : (initials(d.fullName) || '?')}</div>
       <div style={{ minWidth: 0 }}>
         <div className="eva-hero-name">{d.fullName}</div>
         <div className="eva-hero-meta">

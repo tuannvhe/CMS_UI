@@ -10,6 +10,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useAuth } from '../../auth/AuthContext'
 import { StatTiles } from '../../components/StatTiles'
 import { apiErrorCode, leave, lookups, type Approver, type CreateResult, type LastLine, type LeaveApproversInput, type LeaveDraftRow } from '../../api/requests'
+import { otRangeText } from '../requests/EditDraftModal'
 import { personColumn, deptColumn, ShiftChip } from '../../components/cells'
 import { DataTable } from '../../components/DataTable'
 import { ApproverEmailWarning, approverOption, noEmailNames } from '../../components/ApproverEmailWarning'
@@ -202,7 +203,19 @@ export default function LeaveRegisterTab() {
       leave.days(fmtDate(v[0]), fmtDate(v[1])).then((r) => { if (r.days > 0) setTotalDays(r.days); setOffDays(r.offDays) }).catch(() => undefined)
     } else { setRange(null); setOffDays([]) }
   }
-  const timeOptions = (list?: string[]) => (list ?? []).map((x) => ({ value: x, label: x }))
+  // Khung giờ ca chuẩn (khớp RequestRules.LeaveShiftWindows ở backend; backend là nơi quyết định). Ca đêm: giờ trước 12:00 là sáng hôm sau.
+  const SHIFT_WINDOW: Record<string, [number, number]> = { S01: [8 * 60, 18 * 60], S02: [20 * 60, 32 * 60 + 30] }
+  const toMin = (x: string) => { const [h, m] = x.split(':').map(Number); return h * 60 + m }
+  const norm = (x: string) => { const v = toMin(x); return shift === 'S02' && v < 12 * 60 ? v + 1440 : v }
+  const timeOptions = (list?: string[]) => (list ?? []).filter((x) => { const w = shift ? SHIFT_WINDOW[shift] : undefined; return !w || (norm(x) >= w[0] && norm(x) <= w[1]) }).map((x) => ({ value: x, label: x }))
+  // Số giờ nghỉ ước tính từ giờ từ–đến (ca ngày trừ nghỉ trưa 12:00–13:00)
+  const leaveHours = (() => {
+    if (!timeIn || !timeOut || !shift) return null
+    const a = norm(timeIn); let b = norm(timeOut); if (b <= a) b += 1440
+    let m = b - a
+    if (shift !== 'S02') m -= Math.max(0, Math.min(b, 13 * 60) - Math.max(a, 12 * 60))
+    return m > 0 ? Math.round((m / 60) * 100) / 100 : null
+  })()
   const full: React.CSSProperties = { width: '100%' }
 
   const columns: ColumnsType<LeaveDraftRow> = [
@@ -232,7 +245,7 @@ export default function LeaveRegisterTab() {
 
   // Nháp đã quá hạn tự gửi (ngày bắt đầu hoặc kết thúc): HR ghi lý do khi gửi; người thường bị máy chủ bỏ qua.
   const lateCount = selfRule?.bypass ? (drafts.data ?? []).filter((d) => selected.includes(d.id) && (isPastSelfService(d.from, selfRule, 'leave') || isPastSelfService(d.to, selfRule, 'leave'))).length : 0
-  const skipText = (s: { employeeId: string; reason: string; detail?: string | null }) => `${s.employeeId}: ${t(`req.skip.${s.reason}`, { detail: s.reason === 'period_closed' || s.reason === 'self_service_closed' ? (s.detail ?? '') : s.detail ? s.detail.split(' → ').map((d) => dayjs(d).format('DD/MM/YYYY')).join(' → ') : '' })}`
+  const skipText = (s: { employeeId: string; reason: string; detail?: string | null }) => `${s.employeeId}: ${t(`req.skip.${s.reason}`, { detail: s.reason === 'period_closed' || s.reason === 'self_service_closed' || s.reason === 'leave_out_of_shift' ? (s.detail ?? '') : s.reason === 'leave_overlap_ot' ? otRangeText(s.detail) : s.detail ? s.detail.split(' → ').map((d) => dayjs(d).format('DD/MM/YYYY')).join(' → ') : '' })}`
 
   return (
     <>
@@ -292,6 +305,7 @@ export default function LeaveRegisterTab() {
                   <Select style={{ width: '50%' }} showSearch filterOption={foldFilter()} placeholder={t('leave.timeFrom')} value={timeIn} onChange={setTimeIn} disabled={!shift} options={timeOptions(times.data?.start)} />
                   <Select style={{ width: '50%' }} showSearch filterOption={foldFilter()} placeholder={t('leave.timeTo')} value={timeOut} onChange={setTimeOut} disabled={!shift} options={timeOptions(times.data?.end)} />
                 </Space.Compact>
+                {leaveHours != null && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('leave.hoursPreview', { h: leaveHours })}</Typography.Text>}
                 {multiDay && (
                   <>
                     <Space.Compact style={full}>

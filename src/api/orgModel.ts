@@ -77,6 +77,13 @@ export const orgSwitch = {
 const ib = `${base}/idcard-erp-sync`
 export interface IdCardErpSyncStatus { configured: boolean; target: string | null; settings: { enabled: boolean; lastRun: string | null; lastChecked: number; lastUpdated: number; lastSame: number; lastNotInErp: number; lastSkipped: number; lastFailed: number } }
 export interface IdCardErpSyncResult { ran: boolean; checked: number; updated: number; same: number; notInErp: number; skipped: number; failed: number }
+export interface ErpLeaverRow { empId: string; name: string; endDate: string; status: 'ready' | 'done' | 'failed'; error: string | null; dateSource: 'hr' | 'finger' }
+export interface ErpLeaverPreview { configured: boolean; target: string | null; candidates: number; alreadyRetiredOrNotInErp: number; withoutEndDate: number; rows: ErpLeaverRow[] }
+export interface ErpLeaverRun { checked: number; done: number; failed: number; remaining: number; rows: ErpLeaverRow[] }
+export const erpLeaverSync = {
+  preview: () => api.get<ErpLeaverPreview>(`${base}/erp-leaver-sync/preview`, { timeout: 300000 }).then((r) => r.data),
+  run: () => api.post<ErpLeaverRun>(`${base}/erp-leaver-sync/run`, null, { timeout: 600000 }).then((r) => r.data),
+}
 export const idCardErpSync = {
   status: () => api.get<IdCardErpSyncStatus>(ib).then((r) => r.data),
   save: (enabled: boolean) => api.put<IdCardErpSyncStatus>(ib, { enabled }).then((r) => r.data),

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Input, Popconfirm, Radio, Segmented, Spin, Tag, Tooltip } from 'antd'
 import { DownloadOutlined, EditOutlined, FieldTimeOutlined, TranslationOutlined, UnlockOutlined, UserOutlined } from '@ant-design/icons'
+import 'pdfjs-dist/legacy/web/pdf_viewer.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { cvEnglishUrl, cvKoreanUrl, cvMaskedUrl, cvUrl, photoUrl, recruit, SCORE_CRITERIA, scoreTotal, unpackHrNote, type PanelMember, type PanelScore, type RecruitEvent, type RecruitScores, type ScoreAverage } from '../../api/recruit'
@@ -24,6 +25,8 @@ export function CvViewer({ src, hideTools, height = '70vh', draw, areas, onArea,
   const host = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'fallback' | 'missing'>('loading')
   const [why, setWhy] = useState('')
+  const textOff = useRef(false)
+  textOff.current = !!draw || !!onAreaClick
 
   useEffect(() => {
     let dead = false
@@ -60,6 +63,17 @@ export function CvViewer({ src, hideTools, height = '70vh', draw, areas, onArea,
           wrap.appendChild(canvas)
           el.appendChild(wrap)
           await page.render({ canvasContext: canvas.getContext('2d')!, viewport: vp }).promise
+          // Lớp chữ trong suốt đè lên trang để bôi đen / copy được. Chỉ lấy chữ có thật trong PDF đang xem
+          // (bản che lương đã bị xoá chữ ở vùng che trên máy chủ nên không lộ lương). Tắt khi đang vẽ / bấm vùng che.
+          if (!textOff.current) {
+            try {
+              const tl = document.createElement('div')
+              tl.className = 'textLayer'
+              tl.style.setProperty('--scale-factor', String(scale))
+              wrap.appendChild(tl)
+              await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: tl, viewport: page.getViewport({ scale }) }).render()
+            } catch { /* không có lớp chữ thì vẫn xem được như cũ */ }
+          }
           if (n === 1) setState('ready')
         }
         if (!dead) setState('ready')

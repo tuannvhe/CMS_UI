@@ -2035,7 +2035,7 @@ button { font-family: inherit; }
 .rec-flt button.on .dot { background: #fff; }
 .rec-flt button.on .n { background: rgba(255, 255, 255, .26); color: #fff; }
 .rec-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border-radius: 12px; background: var(--c-tint); border: 1px solid color-mix(in srgb, var(--c-primary) 35%, var(--c-border)); }
-.rec-list .ant-table-thead > tr > th { color: var(--c-text) !important; font-weight: 700; white-space: nowrap; text-transform: uppercase; background: color-mix(in srgb, var(--c-primary) 7%, var(--c-surface-2)) !important; border-bottom: 2px solid color-mix(in srgb, var(--c-primary) 30%, var(--c-border)) !important; }
+.rec-list .ant-table-thead > tr > th { color: var(--c-text) !important; font-weight: 700; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-transform: uppercase; background: color-mix(in srgb, var(--c-primary) 7%, var(--c-surface-2)) !important; border-bottom: 2px solid color-mix(in srgb, var(--c-primary) 30%, var(--c-border)) !important; }
 .rec-list .ant-table-thead > tr > th:not(:first-child):not(:last-child) { border-inline-start: 1px solid color-mix(in srgb, var(--c-border) 80%, transparent); }
 .rec-list .ant-table-tbody > tr.ant-table-row:nth-child(even) > td { background: color-mix(in srgb, var(--c-primary) 3%, var(--c-surface)); }
 .rec-list .ant-table-tbody > tr.ant-table-row > td { vertical-align: middle; }

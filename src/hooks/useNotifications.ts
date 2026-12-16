@@ -65,6 +65,16 @@ export function useNotifications(take = 30) {
         void qc.invalidateQueries({ queryKey: ['id-cards', 'list'] })
       }, 700)
     })
+    // Thắc mắc / trả lời điểm văn hóa: làm mới ngay màn Thắc mắc và màn Trả lời đang mở
+    let cultureTimer: ReturnType<typeof setTimeout> | undefined
+    conn.on('culture', () => {
+      if (cultureTimer) return
+      cultureTimer = setTimeout(() => {
+        cultureTimer = undefined
+        void qc.invalidateQueries({ queryKey: ['culture-queries-my'] })
+        void qc.invalidateQueries({ queryKey: ['culture-queries-admin'] })
+      }, 700)
+    })
     conn.onreconnected(() => { qc.invalidateQueries({ queryKey: KEY }); qc.invalidateQueries({ queryKey: ['qa'] }); qc.invalidateQueries({ queryKey: ['onb'] }) })
 
     let stopped = false
@@ -73,6 +83,7 @@ export function useNotifications(take = 30) {
       stopped = true
       if (qaTimer) clearTimeout(qaTimer)
       if (idTimer) clearTimeout(idTimer)
+      if (cultureTimer) clearTimeout(cultureTimer)
       if (stopped && conn.state !== HubConnectionState.Disconnected) void conn.stop()
     }
   }, [qc, toast, uid])
