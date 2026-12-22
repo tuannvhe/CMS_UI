@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Avatar, Button, Col, DatePicker, Descriptions, Empty, Form, Input, Radio, Row, Skeleton, Space, Table, Tag, Typography, Upload } from 'antd'
+import { Alert, Avatar, Button, Col, DatePicker, Descriptions, Empty, Form, Input, Radio, Row, Segmented, Skeleton, Space, Table, Tag, Typography, Upload } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, FileExcelOutlined, IdcardOutlined, PlusOutlined, SearchOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons'
+import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, FileExcelOutlined, IdcardOutlined, LogoutOutlined, PlusOutlined, SearchOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -30,14 +30,14 @@ function useLabel() {
 }
 
 /** Ảnh đại diện tải qua API (cookie phiên), tự thu hồi object URL. */
-function EmployeeAvatar({ id, has, size = 96, override }: { id: string; has: boolean; size?: number; override?: string | null }) {
+function EmployeeAvatar({ id, has, size = 96, override, resigned = false }: { id: string; has: boolean; size?: number; override?: string | null; resigned?: boolean }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (!has) { setUrl(null); return }
     let live = true, made: string | null = null
-    hnEmployeesApi.avatar(id).then((u) => { made = u; if (live) setUrl(u); else if (u) URL.revokeObjectURL(u) }).catch(() => undefined)
+    hnEmployeesApi.avatar(id, resigned).then((u) => { made = u; if (live) setUrl(u); else if (u) URL.revokeObjectURL(u) }).catch(() => undefined)
     return () => { live = false; if (made) URL.revokeObjectURL(made) }
-  }, [id, has])
+  }, [id, has, resigned])
   const src = override === undefined ? url : override
   return <Avatar size={size} icon={<UserOutlined />} src={src || undefined} />
 }
@@ -61,8 +61,10 @@ export default function HnEmployeesPage() {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  /* 2026-12-22 [Truong] - HN resigned filter: 'Đã nghỉ' lists STATUSEMPLOYESS = 0 so their records can still be edited */
+  const [resigned, setResigned] = useState(false)
 
-  const list = useQuery({ queryKey: ['hn', 'admin', 'employees', q], queryFn: () => hnEmployeesApi.list(q || undefined), staleTime: 60_000, retry: false })
+  const list = useQuery({ queryKey: ['hn', 'admin', 'employees', q, resigned], queryFn: () => hnEmployeesApi.list(q || undefined, resigned), staleTime: 60_000, retry: false })
   const data = list.data
   const mode = data?.writeMode
   /* 2026-11-26 - HN: reset mật khẩu (cần quyền Edit module "Đổi mật khẩu"; mật khẩu tạm chỉ hiện một lần) */
@@ -76,7 +78,23 @@ export default function HnEmployeesPage() {
     onError: (e) => { setResetFor(null); toast.error(t(hnErrorKey(e))) },
   })
   /* 2026-11-25 [Truong] - HN employee Excel export with the current search filter (empty = all, like the old export) */
-  const exp = useMutation({ mutationFn: () => hnEmployeesApi.exportFile(q || undefined) })
+  const exp = useMutation({ mutationFn: () => hnEmployeesApi.exportFile(q || undefined, resigned) })
+  /* 2026-12-22 [Truong] - HN employee resign: STATUSEMPLOYESS = 0 + end date + lock accounts */
+  const [resignFor, setResignFor] = useState<HnEmployeeListItem | null>(null)
+  const [resignDate, setResignDate] = useState<Dayjs | null>(null)
+  const resign = useMutation({
+    mutationFn: (v: { id: string; date: string }) => hnEmployeesApi.resign(v.id, v.date),
+    onSuccess: (r) => {
+      setResignFor(null)
+      toast.success(t('hn.emp.resignDone', { id: r.employeeId, n: r.lockedAccounts }))
+      qc.removeQueries({ queryKey: ['hn', 'admin', 'employee', r.employeeId] })   // mọi phạm vi (đang làm / đã nghỉ)
+      void qc.invalidateQueries({ queryKey: ['hn', 'admin', 'employees'] })
+    },
+    onError: (e) => {
+      const detail = (e as { response?: { data?: { detail?: string } } }).response?.data?.detail
+      toast.error(hnErrorCode(e) === 'invalid_input' && detail === 'endWork' ? t('hn.emp.resignBadDate') : t(hnErrorKey(e)))
+    },
+  })
 
   const columns = useMemo<ColumnsType<HnEmployeeListItem>>(() => [
     { title: label('employeeId'), dataIndex: 'employeeId', width: 120, fixed: 'left', render: (v: string) => <Typography.Text strong>{v}</Typography.Text>, sorter: (a, b) => a.employeeId.localeCompare(b.employeeId) },
@@ -86,18 +104,22 @@ export default function HnEmployeesPage() {
     { title: label('process'), dataIndex: 'process', width: 130, ellipsis: true },
     { title: label('startWork'), dataIndex: 'startWork', width: 120, render: (v: string | null) => fmtCell(v) },
     { title: label('workStatus'), dataIndex: 'workStatus', width: 140, ellipsis: true },
+    /* 2026-12-22 [Truong] - STATUSEMPLOYESS: what the Active / Resigned filter actually uses */
+    { title: t('hn.emp.empStatus'), dataIndex: 'active', width: 110, render: (v: boolean | null | undefined) => (v == null ? '—' : <Tag color={v ? 'green' : 'red'}>{t(v ? 'hn.emp.fActive' : 'hn.emp.fResigned')}</Tag>) },
+    ...(resigned ? [{ title: label('endWork'), dataIndex: 'endWork', width: 120, render: (v: string | null) => fmtCell(v) }] : []),
     { title: t('hn.emp.createdAt'), dataIndex: 'createdAt', width: 120, render: (v: string | null) => fmtCell(v) },
     {
-      title: t('hn.emp.action'), key: 'act', width: canReset ? 300 : 170, fixed: 'right',
+      title: t('hn.emp.action'), key: 'act', width: resigned ? 170 : (canReset ? 300 : 170) + (data?.canEdit ? 120 : 0), fixed: 'right',
       render: (_, r) => (
         <Space>
           <Button size="small" onClick={() => setDetailId(r.employeeId)}>{t('hn.emp.detail')}</Button>
           {data?.canEdit && <Button size="small" icon={<EditOutlined />} onClick={() => setEditId(r.employeeId)}>{t('hn.emp.edit')}</Button>}
-          {canReset && <Button size="small" danger icon={<KeyOutlined />} onClick={() => setResetFor(r.employeeId)}>{t('hn.emp.resetPw')}</Button>}
+          {canReset && !resigned && <Button size="small" danger icon={<KeyOutlined />} onClick={() => setResetFor(r.employeeId)}>{t('hn.emp.resetPw')}</Button>}
+          {data?.canEdit && !resigned && <Button size="small" danger icon={<LogoutOutlined />} onClick={() => { setResignFor(r); setResignDate(dayjs()) }}>{t('hn.emp.resign')}</Button>}
         </Space>
       ),
     },
-  ], [t, label, data?.canEdit, canReset])
+  ], [t, label, data?.canEdit, canReset, resigned])
 
   return (
     <div className="page wide">
@@ -111,12 +133,15 @@ export default function HnEmployeesPage() {
 
       <section className="pay-card" style={{ padding: 16, marginBottom: 16 }}>
         <Space wrap>
+          <Segmented value={resigned ? 'resigned' : 'active'} onChange={(v) => setResigned(v === 'resigned')}
+            options={[{ value: 'active', label: t('hn.emp.fActive') }, { value: 'resigned', label: t('hn.emp.fResigned') }]} />
           <Input allowClear style={{ width: 320 }} prefix={<SearchOutlined />} placeholder={t('hn.emp.searchPh')} value={text}
             onChange={(e) => { setText(e.target.value); if (!e.target.value) setQ('') }} onPressEnter={() => setQ(text.trim())} />
           <Button type="primary" icon={<SearchOutlined />} loading={list.isFetching} onClick={() => setQ(text.trim())}>{t('hn.emp.search')}</Button>
-          {data?.canAdd && <Button icon={<PlusOutlined />} onClick={() => setCreating(true)}>{t('hn.emp.create')}</Button>}
+          {data?.canAdd && !resigned && <Button icon={<PlusOutlined />} onClick={() => setCreating(true)}>{t('hn.emp.create')}</Button>}
           {data?.canExport && <Button icon={<FileExcelOutlined />} loading={exp.isPending} onClick={() => exp.mutate()}>{t('hn.emp.export')}</Button>}
         </Space>
+        {resigned && <Typography.Paragraph type="secondary" style={{ margin: '10px 0 0' }}>{t('hn.emp.resignedHint')}</Typography.Paragraph>}
         {exp.isError && <Alert type="error" showIcon style={{ marginTop: 10 }} title={t(hnErrorKey(exp.error))} />}
         {data?.truncated && <Typography.Paragraph type="secondary" style={{ margin: '10px 0 0' }}>{t('hn.emp.truncated', { n: data.items.length })}</Typography.Paragraph>}
       </section>
@@ -132,6 +157,18 @@ export default function HnEmployeesPage() {
         onOk={() => resetFor && reset.mutate(resetFor)}>
         <Alert type="warning" showIcon title={t('hn.emp.resetAsk', { id: resetFor ?? '' })} description={t('hn.emp.resetAskDesc')} />
       </AppModal>
+      <AppModal open={!!resignFor} onClose={() => !resign.isPending && setResignFor(null)} size="sm" icon={<LogoutOutlined />} danger
+        title={t('hn.emp.resign')} subtitle={resignFor ? `${resignFor.employeeId} · ${resignFor.fullName ?? ''}` : undefined}
+        okText={t('hn.emp.resignOk')} cancelText={t('hn.common.cancel')} okLoading={resign.isPending} okDisabled={!resignDate}
+        onOk={() => resignFor && resignDate && resign.mutate({ id: resignFor.employeeId, date: resignDate.format('YYYY-MM-DD') })}>
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={t('hn.emp.resignAsk', { id: resignFor?.employeeId ?? '' })} description={t('hn.emp.resignAskDesc')} />
+        <Form layout="vertical">
+          <Form.Item label={label('endWork')} required>
+            <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" value={resignDate} onChange={setResignDate} allowClear={false}
+              disabledDate={(d) => (resignFor?.startWork ? d.isBefore(dayjs(resignFor.startWork), 'day') : false) || d.isAfter(dayjs().add(1, 'year'), 'day')} />
+          </Form.Item>
+        </Form>
+      </AppModal>
       <AppModal open={!!temp} onClose={() => setTemp(null)} size="sm" icon={<KeyOutlined />} title={t('hn.emp.resetTitle', { user: temp?.userId ?? '' })}
         footer={<div className="am-actions" style={{ marginLeft: 'auto' }}><Button type="primary" onClick={() => setTemp(null)}>OK</Button></div>}>
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={t('hn.emp.resetNote')} />
@@ -141,11 +178,11 @@ export default function HnEmployeesPage() {
         </Space.Compact>
       </AppModal>
 
-      <DetailDrawer id={detailId} canEdit={!!data?.canEdit} onClose={() => setDetailId(null)} onEdit={(id) => { setDetailId(null); setEditId(id) }} />
-      <EditModal id={editId} creating={creating} onClose={() => { setEditId(null); setCreating(false) }}
+      <DetailDrawer id={detailId} resigned={resigned} canEdit={!!data?.canEdit} onClose={() => setDetailId(null)} onEdit={(id) => { setDetailId(null); setEditId(id) }} />
+      <EditModal id={editId} resigned={resigned} creating={creating} onClose={() => { setEditId(null); setCreating(false) }}
         onSaved={(d, created) => {
           toast.success(t(created ? 'hn.emp.created' : 'hn.emp.saved', { id: d.employeeId }))
-          qc.setQueryData(['hn', 'admin', 'employee', d.employeeId], d)
+          qc.setQueryData(['hn', 'admin', 'employee', d.employeeId, created ? false : resigned], d)
           void qc.invalidateQueries({ queryKey: ['hn', 'admin', 'employees'] })
           setEditId(null); setCreating(false)
         }} />
@@ -153,10 +190,10 @@ export default function HnEmployeesPage() {
   )
 }
 
-function DetailDrawer({ id, canEdit, onClose, onEdit }: { id: string | null; canEdit: boolean; onClose: () => void; onEdit: (id: string) => void }) {
+function DetailDrawer({ id, resigned, canEdit, onClose, onEdit }: { id: string | null; resigned: boolean; canEdit: boolean; onClose: () => void; onEdit: (id: string) => void }) {
   const { t } = useTranslation()
   const label = useLabel()
-  const q = useQuery({ queryKey: ['hn', 'admin', 'employee', id], queryFn: () => hnEmployeesApi.get(id!), enabled: !!id, retry: false })
+  const q = useQuery({ queryKey: ['hn', 'admin', 'employee', id, resigned], queryFn: () => hnEmployeesApi.get(id!, resigned), enabled: !!id, retry: false })
   const d = q.data
   const yn = (v: boolean | null, a: string, b: string) => (v == null ? '' : v ? t(a) : t(b))
   const rows: [string, string][] = d ? [
@@ -179,7 +216,7 @@ function DetailDrawer({ id, canEdit, onClose, onEdit }: { id: string | null; can
         : q.isError ? <Alert type="error" showIcon title={t(hnErrorKey(q.error))} />
         : d && (
           <>
-            <div style={{ textAlign: 'center', marginBottom: 16 }}><EmployeeAvatar id={d.employeeId} has={d.hasAvatar} size={112} /></div>
+            <div style={{ textAlign: 'center', marginBottom: 16 }}><EmployeeAvatar id={d.employeeId} has={d.hasAvatar} size={112} resigned={resigned} /></div>
             <Descriptions bordered size="small" column={{ xs: 1, sm: 1, md: 2 }} items={rows.map(([k, v]) => ({ key: k, label: label(k), children: v || '—' }))} />
           </>
         )}
@@ -188,13 +225,13 @@ function DetailDrawer({ id, canEdit, onClose, onEdit }: { id: string | null; can
 }
 
 /** Modal sửa (id có giá trị) hoặc thêm mới (creating). */
-function EditModal({ id, creating, onClose, onSaved }: { id: string | null; creating: boolean; onClose: () => void; onSaved: (d: HnEmployeeDetail, created: boolean) => void }) {
+function EditModal({ id, resigned, creating, onClose, onSaved }: { id: string | null; resigned: boolean; creating: boolean; onClose: () => void; onSaved: (d: HnEmployeeDetail, created: boolean) => void }) {
   const { t } = useTranslation()
   const label = useLabel()
   const [form] = Form.useForm<FormValues>()
   const [avatar, setAvatar] = useState<string | null | undefined>(undefined)   // undefined = giữ ảnh cũ, null = xoá, chuỗi = ảnh mới (data URL)
   const [error, setError] = useState('')
-  const q = useQuery({ queryKey: ['hn', 'admin', 'employee', id], queryFn: () => hnEmployeesApi.get(id!), enabled: !!id && !creating, retry: false })
+  const q = useQuery({ queryKey: ['hn', 'admin', 'employee', id, resigned], queryFn: () => hnEmployeesApi.get(id!, resigned), enabled: !!id && !creating, retry: false })
   const d = creating ? undefined : q.data
   const ready = creating || !!d
 
@@ -224,7 +261,7 @@ function EditModal({ id, creating, onClose, onSaved }: { id: string | null; crea
       body.married = v.married ?? null
       if (avatar === null && !creating) body.removeAvatar = true
       else if (avatar) body.avatarBase64 = avatar
-      return creating ? hnEmployeesApi.create({ ...body, employeeId: (v.employeeId ?? '').trim() }) : hnEmployeesApi.update(id!, body)
+      return creating ? hnEmployeesApi.create({ ...body, employeeId: (v.employeeId ?? '').trim() }) : hnEmployeesApi.update(id!, body, resigned)
     },
     onMutate: () => setError(''),
     onSuccess: (r) => onSaved(r, creating),
@@ -255,7 +292,7 @@ function EditModal({ id, creating, onClose, onSaved }: { id: string | null; crea
           <Form form={form} layout="vertical" requiredMark>
             {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 12 }} />}
             <Space align="center" size={16} style={{ marginBottom: 12 }}>
-              <EmployeeAvatar id={d?.employeeId ?? ''} has={!!d?.hasAvatar} size={88} override={avatar} />
+              <EmployeeAvatar id={d?.employeeId ?? ''} has={!!d?.hasAvatar} size={88} override={avatar} resigned={resigned && !creating} />
               <div>
                 <Space>
                   <Upload accept="image/png,image/jpeg" showUploadList={false}

@@ -122,7 +122,7 @@ export const hnAdminApi = {
 }
 
 /* 2026-11-25 [Truong] - HN HR: employee management (list / detail / edit Tbl_Employees) */
-export interface HnEmployeeListItem { id: number | null; employeeId: string; fullName: string | null; department: string | null; position: string | null; process: string | null; startWork: string | null; workStatus: string | null; createdAt: string | null }
+export interface HnEmployeeListItem { id: number | null; employeeId: string; fullName: string | null; department: string | null; position: string | null; process: string | null; startWork: string | null; workStatus: string | null; createdAt: string | null; endWork?: string | null; active?: boolean | null }
 export interface HnEmployeeList { items: HnEmployeeListItem[]; truncated: boolean; canEdit: boolean; canAdd: boolean; canExport: boolean; writeMode: HnWriteModeName; allowed: string[] }
 export interface HnEmployeeDetail {
   id: number | null; employeeId: string; fullName: string | null; department: string | null; position: string | null; process: string | null; title: string | null; titleEn: string | null
@@ -150,19 +150,22 @@ export const hnAccountsApi = {
   remove: (id: number) => api.delete(`/hn/admin/accounts/${id}`).then(() => undefined),
 }
 
+/* 2026-12-22 [Truong] - HN resigned filter: resigned = true works on resigned employees (STATUSEMPLOYESS = 0) */
 export const hnEmployeesApi = {
-  list: (q?: string) => api.get<HnEmployeeList>('/hn/admin/employees', { params: q ? { q } : {} }).then((r) => r.data),
-  get: (id: string) => api.get<HnEmployeeDetail>(`/hn/admin/employees/${encodeURIComponent(id)}`).then((r) => r.data),
+  list: (q?: string, resigned = false) => api.get<HnEmployeeList>('/hn/admin/employees', { params: { q: q || undefined, resigned: resigned || undefined } }).then((r) => r.data),
+  get: (id: string, resigned = false) => api.get<HnEmployeeDetail>(`/hn/admin/employees/${encodeURIComponent(id)}`, { params: resigned ? { resigned: true } : {} }).then((r) => r.data),
   /** Ảnh đại diện dạng object URL (người gọi tự revoke); null nếu không có ảnh. */
-  avatar: async (id: string) => {
-    try { return URL.createObjectURL((await api.get<Blob>(`/hn/admin/employees/${encodeURIComponent(id)}/avatar`, { responseType: 'blob' })).data) }
+  avatar: async (id: string, resigned = false) => {
+    try { return URL.createObjectURL((await api.get<Blob>(`/hn/admin/employees/${encodeURIComponent(id)}/avatar`, { responseType: 'blob', params: resigned ? { resigned: true } : {} })).data) }
     catch (e) { if ((e as { response?: { status?: number } }).response?.status === 404) return null; throw e }
   },
-  update: (id: string, body: HnEmployeeUpdate) => api.put<HnEmployeeDetail>(`/hn/admin/employees/${encodeURIComponent(id)}`, body).then((r) => r.data),
+  update: (id: string, body: HnEmployeeUpdate, resigned = false) => api.put<HnEmployeeDetail>(`/hn/admin/employees/${encodeURIComponent(id)}`, body, { params: resigned ? { resigned: true } : {} }).then((r) => r.data),
+  /* 2026-12-22 [Truong] - HN employee resign (endWork yyyy-MM-dd); also locks the employee's accounts */
+  resign: (id: string, endWork: string) => api.post<{ employeeId: string; endWork: string; lockedAccounts: number }>(`/hn/admin/employees/${encodeURIComponent(id)}/resign`, { endWork }).then((r) => r.data),
   create: (body: HnEmployeeUpdate & { employeeId: string }) => api.post<HnEmployeeDetail>('/hn/admin/employees', body).then((r) => r.data),
   /** Tải file Excel 14 cột (cùng bộ lọc q như danh sách). */
-  exportFile: async (q?: string) => {
-    const res = await api.get<Blob>('/hn/admin/employees/export', { params: q ? { q } : {}, responseType: 'blob', timeout: 180000 })
+  exportFile: async (q?: string, resigned = false) => {
+    const res = await api.get<Blob>('/hn/admin/employees/export', { params: { q: q || undefined, resigned: resigned || undefined }, responseType: 'blob', timeout: 180000 })
     const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(String(res.headers['content-disposition'] ?? ''))
     const url = URL.createObjectURL(res.data)
     const a = document.createElement('a')
