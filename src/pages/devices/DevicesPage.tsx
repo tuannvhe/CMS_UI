@@ -55,6 +55,8 @@ export default function DevicesPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['devices'] })
   const notReady = (q.isError && axios.isAxiosError(q.error) && q.error.response?.status === 503) || (lk.isError && axios.isAxiosError(lk.error) && lk.error.response?.status === 503)
   const banner = <PageBanner avatar={<Avatar size={56} icon={<SkinOutlined />} style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }} />} title={t('nav.deviceManage')} subtitle={t('nav.deviceManageDesc')} />
+  // Hook phải gọi trước lệnh return sớm (rules-of-hooks)
+  useEffect(() => { setShown(null) }, [q.data])
   if (notReady) return <div className="page wide">{banner}<SqlNotReady title={t('dev.notReady')} onRetry={() => { q.refetch(); lk.refetch() }} loading={q.isFetching} /></div>
 
   const lks: DeviceLookups = lk.data ?? { locations: [], stores: [], statuses: [] }
@@ -62,7 +64,6 @@ export default function DevicesPage() {
   const setFilter = (p: Partial<DeviceFilter>) => setF((o) => ({ ...o, ...p, page: 1 }))
   const rows = q.data?.rows ?? []
   const pickedList = Object.values(picked)
-  useEffect(() => { setShown(null) }, [q.data])
   const filtered = shown ?? rows
   const openPrint = (r: Device[]) => { setPrintRows(r); setStudio(true) }
   const printAll = () => openPrint(filtered)
