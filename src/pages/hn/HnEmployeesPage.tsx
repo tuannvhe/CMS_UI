@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Avatar, Button, Col, DatePicker, Descriptions, Empty, Form, Input, Radio, Row, Segmented, Skeleton, Space, Table, Tag, Typography, Upload } from 'antd'
+import { Alert, Avatar, Button, Col, DatePicker, Descriptions, Empty, Form, Input, Radio, Row, Segmented, Skeleton, Space, Table, Tag, Tooltip, Typography, Upload } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, FileExcelOutlined, IdcardOutlined, LogoutOutlined, PlusOutlined, SearchOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons'
+import { CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined, KeyOutlined, FileExcelOutlined, IdcardOutlined, LogoutOutlined, PlusOutlined, SearchOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -109,13 +109,14 @@ export default function HnEmployeesPage() {
     ...(resigned ? [{ title: label('endWork'), dataIndex: 'endWork', width: 120, render: (v: string | null) => fmtCell(v) }] : []),
     { title: t('hn.emp.createdAt'), dataIndex: 'createdAt', width: 120, render: (v: string | null) => fmtCell(v) },
     {
-      title: t('hn.emp.action'), key: 'act', width: resigned ? 170 : (canReset ? 300 : 170) + (data?.canEdit ? 120 : 0), fixed: 'right',
+      /* 2026-12-22 [Truong] - icon buttons + tooltip, same style as the HN account management screen */
+      title: t('hn.emp.action'), key: 'act', width: 160, fixed: 'right',
       render: (_, r) => (
-        <Space>
-          <Button size="small" onClick={() => setDetailId(r.employeeId)}>{t('hn.emp.detail')}</Button>
-          {data?.canEdit && <Button size="small" icon={<EditOutlined />} onClick={() => setEditId(r.employeeId)}>{t('hn.emp.edit')}</Button>}
-          {canReset && !resigned && <Button size="small" danger icon={<KeyOutlined />} onClick={() => setResetFor(r.employeeId)}>{t('hn.emp.resetPw')}</Button>}
-          {data?.canEdit && !resigned && <Button size="small" danger icon={<LogoutOutlined />} onClick={() => { setResignFor(r); setResignDate(dayjs()) }}>{t('hn.emp.resign')}</Button>}
+        <Space size={4} wrap>
+          <Tooltip title={t('hn.emp.detail')}><Button size="small" icon={<EyeOutlined />} onClick={() => setDetailId(r.employeeId)} aria-label={t('hn.emp.detail')} /></Tooltip>
+          {data?.canEdit && <Tooltip title={t('hn.emp.edit')}><Button size="small" icon={<EditOutlined />} onClick={() => setEditId(r.employeeId)} aria-label={t('hn.emp.edit')} /></Tooltip>}
+          {canReset && !resigned && <Tooltip title={t('hn.emp.resetPw')}><Button size="small" icon={<KeyOutlined />} onClick={() => setResetFor(r.employeeId)} aria-label={t('hn.emp.resetPw')} /></Tooltip>}
+          {data?.canEdit && !resigned && <Tooltip title={t('hn.emp.resign')}><Button size="small" danger icon={<LogoutOutlined />} onClick={() => { setResignFor(r); setResignDate(dayjs()) }} aria-label={t('hn.emp.resign')} /></Tooltip>}
         </Space>
       ),
     },
