@@ -11,7 +11,7 @@ export function LateWarning({ date, rule, kind }: { date: Dayjs | null | undefin
   if (!date || !rule || rule.bypass || !isPastSelfService(date, rule, kind)) return null
   return (
     <Alert type="warning" showIcon style={{ marginTop: 14 }} title={t('late.warnTitle')}
-      description={<>{t('late.warnText', { period: date.format('MM/YYYY'), day: rule.untilDay })} <Link to={`/attendance/complaints?date=${date.format('YYYY-MM-DD')}`}>{t('req.sendFeedback')}</Link></>} />
+      description={<>{t('late.warnText', { period: date.format('MM/YYYY'), day: rule.untilDay })} <Link to={`/qa?complaint=1&date=${date.format('YYYY-MM-DD')}`}>{t('req.sendFeedback')}</Link></>} />
   )
 }
 

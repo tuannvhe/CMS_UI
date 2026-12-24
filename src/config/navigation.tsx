@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { HN_MODULE } from './hnModules'
 import {
   AuditOutlined, ClockCircleOutlined, CheckSquareOutlined, FieldTimeOutlined, FileTextOutlined, HomeOutlined,
-  SafetyCertificateOutlined, TeamOutlined, EditOutlined, ScheduleOutlined, SettingOutlined, SkinOutlined, UserOutlined, DashboardOutlined, FormOutlined, ApartmentOutlined, BellOutlined, MailOutlined, SolutionOutlined, ThunderboltOutlined, AppstoreOutlined, CalendarOutlined, RetweetOutlined, DeleteOutlined, LogoutOutlined, RollbackOutlined, BarChartOutlined, KeyOutlined, IdcardOutlined, FileDoneOutlined, UploadOutlined, NotificationOutlined, CustomerServiceOutlined, WalletOutlined, MessageOutlined, UserSwitchOutlined, HourglassOutlined, SwapOutlined, CarryOutOutlined, FundOutlined, MedicineBoxOutlined, CarOutlined, CalculatorOutlined, LockOutlined, RobotOutlined, BlockOutlined, CompassOutlined, ClearOutlined, DatabaseOutlined, LineChartOutlined, GiftOutlined, CoffeeOutlined, ReadOutlined, LaptopOutlined, EnvironmentOutlined, AimOutlined, ControlOutlined, TranslationOutlined, FileSearchOutlined, UserDeleteOutlined, DiffOutlined, EyeOutlined, HeartOutlined, QuestionCircleOutlined } from '@ant-design/icons'
+  SafetyCertificateOutlined, TeamOutlined, EditOutlined, ScheduleOutlined, SettingOutlined, SkinOutlined, UserOutlined, DashboardOutlined, FormOutlined, ApartmentOutlined, BellOutlined, MailOutlined, GlobalOutlined, SolutionOutlined, ThunderboltOutlined, AppstoreOutlined, CalendarOutlined, RetweetOutlined, DeleteOutlined, LogoutOutlined, RollbackOutlined, BarChartOutlined, KeyOutlined, IdcardOutlined, FileDoneOutlined, UploadOutlined, NotificationOutlined, CustomerServiceOutlined, WalletOutlined, MessageOutlined, UserSwitchOutlined, HourglassOutlined, SwapOutlined, CarryOutOutlined, FundOutlined, MedicineBoxOutlined, CarOutlined, CalculatorOutlined, LockOutlined, RobotOutlined, BlockOutlined, CompassOutlined, ClearOutlined, DatabaseOutlined, LineChartOutlined, GiftOutlined, CoffeeOutlined, ReadOutlined, LaptopOutlined, EnvironmentOutlined, AimOutlined, ControlOutlined, TranslationOutlined, FileSearchOutlined, UserDeleteOutlined, DiffOutlined, EyeOutlined, HeartOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 
 /**
  * Cấu hình điều hướng duy nhất của ứng dụng.
@@ -60,11 +60,8 @@ export const WORKSPACES: Workspace[] = [
     pages: [
       { key: 'attendance', path: '/attendance', labelKey: 'nav.attendance', descKey: 'nav.attendanceDesc', icon: <ClockCircleOutlined /> },
       { key: 'factoryAttendance', path: '/attendance/factory', labelKey: 'nav.factoryAttendance', descKey: 'nav.factoryAttendanceDesc', icon: <TeamOutlined />, adminOnly: true },
-      { key: 'facialDiff', path: '/attendance/facial-diff', labelKey: 'nav.facialDiff', descKey: 'nav.facialDiffDesc', icon: <DiffOutlined />, adminOnly: true },
       { key: 'lateEarlyStats', path: '/attendance/late-early-stats', labelKey: 'nav.lateEarlyStats', descKey: 'nav.lateEarlyStatsDesc', icon: <ClockCircleOutlined />, adminOnly: true },
       { key: 'attendanceScoped', path: '/attendance/scoped', labelKey: 'nav.attendanceScoped', descKey: 'nav.attendanceScopedDesc', icon: <EyeOutlined />, adminOnly: true, notAdmin: true },
-      { key: 'complaints', path: '/attendance/complaints', labelKey: 'nav.complaints', descKey: 'nav.complaintsDesc', icon: <MessageOutlined /> },
-      { key: 'complaintsManage', path: '/attendance/complaints/manage', labelKey: 'nav.complaintsManage', descKey: 'nav.complaintsManageDesc', icon: <MessageOutlined />, adminOnly: true },
       { key: 'qa', path: '/qa', labelKey: 'nav.qa', descKey: 'nav.qaDesc', icon: <MessageOutlined /> },
       { key: 'qaManage', path: '/qa/manage', labelKey: 'nav.qaManage', descKey: 'nav.qaManageDesc', icon: <CustomerServiceOutlined />, adminOnly: true },
       { key: 'annualLeave', path: '/leave/annual', labelKey: 'nav.annualLeave', descKey: 'nav.annualLeaveDesc', icon: <CarryOutOutlined /> },
@@ -214,6 +211,7 @@ export const WORKSPACES: Workspace[] = [
       { key: 'mailTemplates', path: '/system/mail-templates', labelKey: 'nav.mailTemplates', descKey: 'nav.mailTemplatesDesc', icon: <MailOutlined />, adminOnly: true },
       { key: 'dataTranslations', path: '/system/translations', labelKey: 'nav.dataTranslations', descKey: 'nav.dataTranslationsDesc', icon: <TranslationOutlined />, adminOnly: true },
       { key: 'erpRequestSync', path: '/system/erp-sync', labelKey: 'nav.erpRequestSync', descKey: 'nav.erpRequestSyncDesc', icon: <SwapOutlined />, adminOnly: true },
+      { key: 'erpDictionary', path: '/system/erp-dictionary', labelKey: 'nav.erpDictionary', descKey: 'nav.erpDictionaryDesc', icon: <GlobalOutlined />, adminOnly: true },
       { key: 'dataRecovery', path: '/system/data', labelKey: 'nav.dataRecovery', descKey: 'nav.dataRecoveryDesc', icon: <DatabaseOutlined />, adminOnly: true },
       { key: 'access', path: '/system/access', labelKey: 'nav.access', descKey: 'nav.accessDesc', icon: <LineChartOutlined />, adminOnly: true },
       { key: 'audit', path: '/system/audit', labelKey: 'nav.audit', descKey: 'nav.auditDesc', icon: <AuditOutlined />, adminOnly: true },
@@ -226,6 +224,7 @@ export const WORKSPACES: Workspace[] = [
   {
     key: 'other', labelKey: 'ws.other', subKey: 'ws.otherSub', icon: <AppstoreOutlined />, home: '/other/holidays',
     pages: [
+      { key: 'deptTasks', path: '/other/dept-tasks', labelKey: 'nav.deptTasks', descKey: 'nav.deptTasksDesc', icon: <CarryOutOutlined />, adminOnly: true },
       { key: 'deviceManage', path: '/other/devices', labelKey: 'nav.deviceManage', descKey: 'nav.deviceManageDesc', icon: <LaptopOutlined />, adminOnly: true },
       { key: 'cultureImport', path: '/other/culture-import', labelKey: 'nav.cultureImport', descKey: 'nav.cultureImportDesc', icon: <UploadOutlined />, adminOnly: true },
       { key: 'cultureMy', path: '/other/culture-my', labelKey: 'nav.cultureMy', descKey: 'nav.cultureMyDesc', icon: <HeartOutlined /> },

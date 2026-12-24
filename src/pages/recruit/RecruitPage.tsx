@@ -512,7 +512,7 @@ export default function RecruitPage() {
             {d.interviews.length > 0 && (
               <div>
                 <div className="rec-section">{t('rec.ivRounds')}</div>
-                {[...d.interviews].sort((x, y) => y.round - x.round || y.id - x.id).map((r) => (
+                {[...d.interviews].filter((r) => r.status !== 'cancelled' || !d.interviews.some((o) => o.status !== 'cancelled' && o.round === r.round)).sort((x, y) => y.round - x.round || y.id - x.id).map((r) => (   // lượt huỷ đã được xếp lại lịch mới (cùng vòng) thì không hiện nữa
                   <div key={r.id} className={`rec-round${r.status === 'planned' && !closed(app) ? ' is-open' : ''}`}>
                     <div className="rec-round-head">
                       <b>{t('rec.round')} {r.round}</b>

@@ -10,6 +10,8 @@ import { DataTable } from '../../components/DataTable'
 import { PageBanner } from '../../components/PageBanner'
 import { StatTiles } from '../../components/StatTiles'
 import { OrgJobsPanel } from './OrgJobsPanel'
+import { ErpOrgLinkTab } from './ErpOrgLinkTab'
+import { ErpCmsSyncTab } from './ErpCmsSyncTab'
 import { useToast } from '../../hooks/useToast'
 import { foldFilter } from '../../utils/search'
 import { SearchBox } from '../../components/SearchBox'
@@ -201,6 +203,8 @@ export default function OrgHrPage() {
           <SyncPanel />
           <Tabs items={[
             { key: 'emp', label: t('om.tabEmp'), children: <EmployeesTab /> },
+            { key: 'cmssync', label: t('erpCms.tab'), children: <ErpCmsSyncTab /> },
+            { key: 'link', label: t('erpOrgLink.tab'), children: <ErpOrgLinkTab /> },
             { key: 'jobs', label: t('om.tabJobs'), children: <OrgJobsPanel /> },
             { key: 'log', label: t('om.tabLog'), children: <LogTab /> },
           ]} />

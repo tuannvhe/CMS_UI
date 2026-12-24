@@ -309,7 +309,7 @@ export default function RegisterTab({ kind }: { kind: RequestKind }) {
             description={(
               <>
                 {[...result.skipped.map(skipText), ...(result.warnings ?? []).map(warnText)].join(' · ')}
-                {result.skipped.some((s) => s.reason === 'period_closed' || s.reason === 'self_service_closed') && <div style={{ marginTop: 6 }}><Link to={`/attendance/complaints${date ? `?date=${date.format('YYYY-MM-DD')}` : ''}`}>{t('req.sendFeedback')}</Link></div>}
+                {result.skipped.some((s) => s.reason === 'period_closed' || s.reason === 'self_service_closed') && <div style={{ marginTop: 6 }}><Link to={`/qa?complaint=1${date ? `&date=${date.format('YYYY-MM-DD')}` : ''}`}>{t('req.sendFeedback')}</Link></div>}
               </>
             )}
           />

@@ -89,7 +89,7 @@ export const BUILTIN: Occasion[] = [
       dark: { primary: '#FFD43B', bg: '#150F08', surface: '#1F160D', surface2: '#281D12', border: '#3D2C1B', tint: '255, 212, 59' } },
   },
   {
-    key: 'xmas', ranges: [{ from: '12-23', to: '12-26' }], emoji: ['❄️', '🎄', '⭐', '🎁'],
+    key: 'xmas', ranges: [{ from: '12-22', to: '12-25' }], emoji: ['❄️', '🎄', '⭐', '🎁'],
     palette: { primary: '#B91C1C', primaryHover: '#991B1B', deep: '#14532D', accent: '#22C55E', rail: '#0B3B1E', hover: '#FFF4F4', selected: '#FFE4E4', selectedHover: '#FFD2D2', headerBg: '#FFF9F9', surface2: '#F7FBF8', border: '#E2EBE4', tint: '185, 28, 28',
       dark: { primary: '#4ADE80', bg: '#08130C', surface: '#0F1E14', surface2: '#15291B', border: '#21402B', tint: '74, 222, 128' } },
   },

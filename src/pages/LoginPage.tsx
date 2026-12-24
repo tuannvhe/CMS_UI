@@ -22,6 +22,9 @@ import loginPoster from '../assets/login-bg.jpg'
 
 interface FormValues { userId: string; password: string }
 
+/** Cờ hiển thị video nền ở màn đăng nhập. false = ẩn hẳn video và nút bật/tắt (không xoá file video). */
+const LOGIN_VIDEO_ENABLED = false
+
 
 /** Đăng nhập: thẻ form nằm giữa màn hình trên nền thương hiệu; chọn ngôn ngữ (có cờ) ở góc phải trên. */
 export default function LoginPage() {
@@ -32,15 +35,16 @@ export default function LoginPage() {
   const next = safeNext(params.get('next')) ?? '/'   // đi từ link chia sẻ: đăng nhập xong về đúng trang đó
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const look = useLoginLook()
+  const look = { ...useLoginLook() }
+  if (!LOGIN_VIDEO_ENABLED) look.video = false
   /** Hiệu ứng chuyển: tắt video thì giữ khung thêm 0,45 giây để mờ dần rồi mới gỡ. */
-  const [stageOn, setStageOn] = useState(look.video)
+  const [stageOn, setStageOn] = useState(LOGIN_VIDEO_ENABLED && look.video)
   useEffect(() => {
     if (look.video) { setStageOn(true); return }
     const id = window.setTimeout(() => setStageOn(false), 450)
     return () => window.clearTimeout(id)
   }, [look.video])
-  const showVideo = look.video || stageOn
+  const showVideo = LOGIN_VIDEO_ENABLED && (look.video || stageOn)
   /** Bật/tắt video: dùng View Transitions (trình duyệt hỗ trợ) để cả bố cục chuyển mượt bằng ảnh chụp, nhẹ hơn animate độ rộng; không hỗ trợ thì dùng hiệu ứng mờ dần ở trên. */
   const switchVideo = () => {
     const next = !look.video
@@ -159,7 +163,7 @@ export default function LoginPage() {
         </div>
         <div className="login-video-shade" aria-hidden />
       </>)}
-      <button type="button" className="login-video-toggle" onClick={switchVideo} aria-pressed={look.video} title={look.video ? t('login.look.videoOff') : t('login.look.videoOn')} aria-label={look.video ? t('login.look.videoOff') : t('login.look.videoOn')}>{look.video ? <PauseCircleOutlined /> : <PlayCircleOutlined />}</button>
+      {LOGIN_VIDEO_ENABLED && <button type="button" className="login-video-toggle" onClick={switchVideo} aria-pressed={look.video} title={look.video ? t('login.look.videoOff') : t('login.look.videoOn')} aria-label={look.video ? t('login.look.videoOff') : t('login.look.videoOn')}>{look.video ? <PauseCircleOutlined /> : <PlayCircleOutlined />}</button>}
       <div className="login-ring r1" aria-hidden /><div className="login-ring r2" aria-hidden /><div className="login-ring r3" aria-hidden />
 
       <OccasionDecor count={12} />

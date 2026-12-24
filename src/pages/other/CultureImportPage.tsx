@@ -27,6 +27,7 @@ export default function CultureImportPage() {
     num(t('cu.noExercise'), 'noExerciseCount'), num(t('cu.exerciseScore'), 'exerciseScore'),
     num(t('cu.thanksRate'), 'thanksRate'), num(t('cu.thanksScore'), 'thanksScore'),
     num(t('cu.unpaidHours'), 'unpaidHours'), num(t('cu.unpaidScore'), 'unpaidScore'),
+    num(t('cu.volCount'), 'volunteerCount'), num(t('cu.volScore'), 'volunteerScore'),
     num(t('cu.leaveHours'), 'annualLeaveHours'), num(t('cu.bonus'), 'bonusScore'),
   ]
 

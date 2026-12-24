@@ -35,7 +35,7 @@ export function SupportBubble() {
       {hasCard && c!.zaloUrl && <Button type="primary" block icon={<MessageOutlined />} href={c!.zaloUrl} target="_blank" rel="noopener noreferrer">{t('support.openZalo')}</Button>}
       <div className="sb-links">
         <Link to="/qa" onClick={() => setOpen(false)}>{t('support.qa')}</Link>
-        <Link to="/attendance/complaints" onClick={() => setOpen(false)}>{t('support.complaints')}</Link>
+        <Link to="/qa?complaint=1" onClick={() => setOpen(false)}>{t('support.complaints')}</Link>
       </div>
     </div>
   )

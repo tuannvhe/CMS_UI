@@ -76,13 +76,33 @@ export const orgSwitch = {
 
 const ib = `${base}/idcard-erp-sync`
 export interface IdCardErpSyncStatus { configured: boolean; target: string | null; settings: { enabled: boolean; lastRun: string | null; lastChecked: number; lastUpdated: number; lastSame: number; lastNotInErp: number; lastSkipped: number; lastFailed: number } }
-export interface IdCardErpSyncResult { ran: boolean; checked: number; updated: number; same: number; notInErp: number; skipped: number; failed: number }
+export interface IdCardErpSyncResult { ran: boolean; checked: number; updated: number; same: number; notInErp: number; skipped: number; failed: number; created?: number; createFailed?: number; createNotReady?: number; promoted?: number }
 export interface ErpLeaverRow { empId: string; name: string; endDate: string; status: 'ready' | 'done' | 'failed'; error: string | null; dateSource: 'hr' | 'finger' }
 export interface ErpLeaverPreview { configured: boolean; target: string | null; candidates: number; alreadyRetiredOrNotInErp: number; withoutEndDate: number; rows: ErpLeaverRow[] }
 export interface ErpLeaverRun { checked: number; done: number; failed: number; remaining: number; rows: ErpLeaverRow[] }
 export const erpLeaverSync = {
   preview: () => api.get<ErpLeaverPreview>(`${base}/erp-leaver-sync/preview`, { timeout: 300000 }).then((r) => r.data),
   run: () => api.post<ErpLeaverRun>(`${base}/erp-leaver-sync/run`, null, { timeout: 600000 }).then((r) => r.data),
+}
+export interface CmsSyncRow { employeeId: string; name: string; status: string; detail: string | null; department: string | null; title: string | null; order: 'probation' | 'official' | null; empSeq: number | null }
+export interface CmsDeptRow { name: string; employees: number; erpDeptSeq: number | null; erpName: string | null; via: 'manual' | 'link' | 'auto' | 'guess' | 'none'; site: string }
+export interface CmsSyncPreview { configured: boolean; target: string | null; cmsActive: number; inErp: number; missing: number; ready: number; blocked: number; retiredInErp: number; rename: number; reactivate: number; rows: CmsSyncRow[]; depts: CmsDeptRow[]; erpDepts: { seq: number; path: string }[] }
+export interface CmsSyncRun { attempted: number; created: number; failed: number; remaining: number; rows: CmsSyncRow[]; dryRun: boolean; runId: string | null }
+export interface CmsSyncRunInfo { id: string; at: string; by: string; target: string | null; created: number; rolledBack: number; people: { empId: string; name: string; rolledBack: boolean }[] }
+export interface CmsRollbackResult { runId: string; dryRun: boolean; ok: number; failed: number; rows: { employeeId: string; name: string; ok: boolean; reason: string | null }[] }
+export const erpCmsSync = {
+  preview: () => api.get<CmsSyncPreview>(`${base}/erp-cms-sync/preview`, { timeout: 300000 }).then((r) => r.data),
+  run: (dryRun = false) => api.post<CmsSyncRun>(`${base}/erp-cms-sync/run`, null, { params: { dryRun }, timeout: 600000 }).then((r) => r.data),
+  setDept: (cmsDept: string, erpDeptSeq: number | null, site: string) => api.put(`${base}/erp-cms-sync/dept`, { cmsDept, erpDeptSeq, site }),
+  runs: () => api.get<CmsSyncRunInfo[]>(`${base}/erp-cms-sync/runs`).then((r) => r.data),
+  rollback: (runId: string, dryRun: boolean) => api.post<CmsRollbackResult>(`${base}/erp-cms-sync/rollback`, { runId, dryRun }, { timeout: 600000 }).then((r) => r.data),
+}
+export interface ErpOrgLinkRow { erpDeptSeq: number; erpName: string; erpPath: string; employees: number; cmsValue: string | null; via: 'link' | 'suggest' | 'none'; suggestedValue: string | null }
+export interface ErpOrgLinkData { rows: ErpOrgLinkRow[]; options: { value: string; nodeId: number; employees: number }[] }
+export const erpOrgLink = {
+  get: () => api.get<ErpOrgLinkData>(`${base}/erp-org-link`, { timeout: 120000 }).then((r) => r.data),
+  set: (erpDeptSeq: number, value: string | null) => api.put(`${base}/erp-org-link`, { erpDeptSeq, value }),
+  accept: () => api.post<{ saved: number }>(`${base}/erp-org-link/accept-suggestions`).then((r) => r.data),
 }
 export const idCardErpSync = {
   status: () => api.get<IdCardErpSyncStatus>(ib).then((r) => r.data),

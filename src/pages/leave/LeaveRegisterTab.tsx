@@ -402,7 +402,7 @@ export default function LeaveRegisterTab() {
         {error && <Alert type="error" showIcon title={error} style={{ marginTop: 14 }} />}
         {result && (
           <Alert style={{ marginTop: 14 }} showIcon type={result.created > 0 ? (result.skipped.length ? 'warning' : 'success') : 'error'}
-            title={t('req.createdCount', { n: result.created })} description={result.skipped.length > 0 ? <>{result.skipped.map(skipText).join(' · ')}{result.skipped.some((s) => s.reason === 'period_closed' || s.reason === 'self_service_closed') && <div style={{ marginTop: 6 }}><Link to="/attendance/complaints">{t('req.sendFeedback')}</Link></div>}</> : undefined} />
+            title={t('req.createdCount', { n: result.created })} description={result.skipped.length > 0 ? <>{result.skipped.map(skipText).join(' · ')}{result.skipped.some((s) => s.reason === 'period_closed' || s.reason === 'self_service_closed') && <div style={{ marginTop: 6 }}><Link to="/qa?complaint=1">{t('req.sendFeedback')}</Link></div>}</> : undefined} />
         )}
       </Card>
 

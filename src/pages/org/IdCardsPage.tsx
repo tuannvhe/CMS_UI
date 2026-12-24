@@ -267,6 +267,24 @@ export default function IdCardsPage() {
         site: resolveSite(r.factory, r.department) || site }   // nhóm 3: Bắc Ninh 001–299, Hưng Yên 300–999
       setBusy((b) => b + 1)
       chain.current = chain.current.then(async () => {
+        // Mã vân tay (16/12/2026): người cũ → mã NV cũ + mã vân tay cũ (không cấp mới, chỉ hiện đỏ); người mới → cấp yyMMdd + 3 số, điền vào ô Mã vân tay.
+        let old = false
+        if (!r.fingerCode.trim()) {
+          try {
+            const f = await idCards.reserveFinger({ idNo: snap.idNo, startDate: snap.startDate })
+            const alive = rowsRef.current.some((x) => x.key === snap.key)
+            if (f.old) {
+              old = true
+              const o = { employeeId: f.employeeId, fingerCode: f.fingerCode }
+              setHrOld((p) => ({ ...p, [snap.idNo.replace(/\D/g, '')]: o }))
+              if (alive && f.employeeId) setRowsRaw((p) => p.map((x) => (x.key === snap.key && !x.employeeId.trim() ? { ...x, employeeId: f.employeeId! } : x)))
+            } else if (alive && f.fingerCode) {
+              if (f.claimedBy) msg.warning(t('idc.fingerClaimedBy', { name: f.claimedBy, code: f.fingerCode }))
+              setRowsRaw((p) => p.map((x) => (x.key === snap.key && !x.fingerCode.trim() ? { ...x, fingerCode: f.fingerCode! } : x)))
+            }
+          } catch { /* không cấp được mã vân tay: để trống, nhập tay */ }
+          if (old && rowsRef.current.some((x) => x.key === snap.key && x.employeeId.trim())) { setBusy((b) => b - 1); return }   // người cũ đã có mã NV cũ: không cấp mã NV mới
+        }
         try {
           const res = await idCards.reserveCode(snap)
           const alive = rowsRef.current.some((x) => x.key === snap.key)
@@ -296,7 +314,10 @@ export default function IdCardsPage() {
     return () => clearTimeout(h)
   }, [idsKey, ready])
   // Người cũ quay lại: tra thẻ đã lưu cùng CCCD + stb_FingerPrint → ô Mã vân tay bôi đỏ và hiện mã NV cũ / mã vân tay cũ (chỉ hiển thị, không tự điền, không lưu).
-  const [oldInfo, setOldInfo] = useState<Record<string, { employeeId: string | null; fingerCode: string | null }>>({})
+  const [cardOld, setOldInfo] = useState<Record<string, { employeeId: string | null; fingerCode: string | null }>>({})
+  // Người cũ nhận ra lúc xin mã vân tay (hồ sơ nhân sự Tbl_Employees cùng số CCCD, chưa có thẻ ở màn này); thẻ đã lưu (cardOld) ưu tiên.
+  const [hrOld, setHrOld] = useState<Record<string, { employeeId: string | null; fingerCode: string | null }>>({})
+  const oldInfo = useMemo(() => ({ ...hrOld, ...cardOld }), [hrOld, cardOld])
   useEffect(() => {
     if (!ready || !idsKey) { setOldInfo({}); return }
     let alive = true

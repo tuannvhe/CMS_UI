@@ -6,7 +6,7 @@ import { DownOutlined, FileExcelOutlined, LockOutlined } from '@ant-design/icons
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs from 'dayjs'
-import { EXPORT_COLS, recruit, recruitApplicantsExport, recruitHiresExport, recruitOnboardedExport, recruitSummary, recruitSummaryExport, type ExportScope, type RecruitSummaryRow } from '../../api/recruit'
+import { EXPORT_COLS, recruit, recruitApplicantsExport, recruitApprovalExport, recruitHiresExport, recruitOnboardedExport, recruitSummary, recruitSummaryExport, type ExportScope, type RecruitSummaryRow } from '../../api/recruit'
 import { adminError } from '../../api/userAdmin'
 import { useAuth } from '../../auth/AuthContext'
 import { AppModal } from '../../components/AppModal'
@@ -26,7 +26,7 @@ const savedCols = (key: string, all: string[]) => {
 }
 
 /** Nút xuất Excel 7.1 / 7.2 / 7.3 theo cùng phạm vi (khoảng ngày, đợt, hoặc các hồ sơ đã chọn). Danh sách ứng viên và người nhận việc cho HR chọn cột, lần sau nhớ lựa chọn. Mục lương / offer chỉ hiện với người có quyền. */
-export function RecruitExportMenu({ scope, summary = true, size }: { scope: ExportScope; summary?: boolean; size?: 'small' | 'middle' }) {
+export function RecruitExportMenu({ scope, summary = true, size, approvalScope }: { scope: ExportScope; summary?: boolean; size?: 'small' | 'middle'; approvalScope?: ExportScope }) {
   const { t } = useTranslation()
   const { message } = App.useApp()
   const { user } = useAuth()
@@ -47,6 +47,7 @@ export function RecruitExportMenu({ scope, summary = true, size }: { scope: Expo
     ...(!scope.ids?.length ? [{ key: 'onb', label: t('rec.ex.onboarded'), onClick: () => choose('onb', t('rec.ex.onboarded'), [...onb, ...EXPORT_COLS.onboardedDate], (c) => recruitOnboardedExport(scope, 'base', c)) }] : []),
     ...(isSalaryViewer(user) && !scope.ids?.length ? [{ key: 'onbSal', icon: <LockOutlined />, label: t('rec.ex.onboardedSalary'), onClick: () => choose('onbSal', t('rec.ex.onboardedSalary'), [...onb, ...EXPORT_COLS.onboardedSalary, ...EXPORT_COLS.onboardedDate], (c) => recruitOnboardedExport(scope, 'salary', c)) }] : []),
     ...(isOfferViewer(user) && !scope.ids?.length ? [{ key: 'onbOff', icon: <LockOutlined />, label: t('rec.ex.onboardedOffer'), onClick: () => choose('onbOff', t('rec.ex.onboardedOffer'), [...onb, ...EXPORT_COLS.onboardedOffer, ...EXPORT_COLS.onboardedDate], (c) => recruitOnboardedExport(scope, 'offer', c)) }] : []),
+    ...(isOfferViewer(user) && approvalScope ? [{ key: 'approval', icon: <LockOutlined />, label: t('rec.ex.approval'), onClick: () => run(() => recruitApprovalExport(approvalScope)) }] : []),
     ...(isOfferViewer(user) && !scope.ids?.length ? [{ key: 'hires', icon: <LockOutlined />, label: t('rec.ex.hires'), onClick: () => choose('hires', t('rec.ex.hires'), EXPORT_COLS.hires, (c) => recruitHiresExport(scope, c)) }] : []),
   ]
   return (

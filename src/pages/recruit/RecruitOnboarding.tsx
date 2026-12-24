@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, DatePicker, Form, Input, InputNumber, Radio, Select, Space, Switch, Tag, Popconfirm } from 'antd'
+import { Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Radio, Select, Space, Switch, Tag, Popconfirm } from 'antd'
 import { CheckCircleOutlined, EyeOutlined, LockOutlined, MailOutlined, PrinterOutlined, RocketOutlined, WarningOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -302,9 +302,10 @@ export function OnboardingPanel({ onOpen, batches = [] }: { onOpen: (id: number)
   const qc = useQueryClient()
   // Một thư báo IT cho cả danh sách chọn (theo mẫu "Báo IT chuẩn bị cho nhân viên mới": nội dung, người nhận, CC sửa trong Mẫu mail)
   const notifyIt = useMutation({
-    mutationFn: () => recruit.notifyIt(picked),
+    mutationFn: (force?: boolean) => recruit.notifyIt(picked, force),
     onSuccess: (r) => { msg.success(t('rec.ob.notifyItDone', { n: r.count, to: r.to.join(', ') })); setPicked([]); qc.invalidateQueries({ queryKey: ['recruit'] }) },
-    onError: (e) => msg.error(err(e)),
+    // Đã báo IT cho đúng ngày nhận việc này rồi (tự gửi khi lưu ngày, hoặc gửi trước đó): hỏi lại trước khi gửi thêm để không gửi trùng
+    onError: (e) => { if (adminError(e).detail === 'it_already_sent') Modal.confirm({ title: t('rec.sp.itAlready'), content: t('rec.sp.itAlreadyHint'), okText: t('rec.sp.itAgain'), onOk: () => notifyIt.mutate(true) }); else msg.error(err(e)) },
   })
   const everyone = q.data ?? []
   const treeOn = batches.length > 0
@@ -330,12 +331,12 @@ export function OnboardingPanel({ onOpen, batches = [] }: { onOpen: (id: number)
         <Select allowClear style={{ width: 170 }} placeholder={t('rec.ob.fArrival')} value={arrival} onChange={setArrival}
           options={[{ value: 'none', label: t('rec.ob.fNone') }, { value: 'yes', label: t('rec.ob.fYes') }, { value: 'no', label: t('rec.ob.fNo') }]} />
         {picked.length > 0 && (
-          <Popconfirm title={t('rec.ob.notifyItAsk', { n: picked.length })} onConfirm={() => notifyIt.mutate()}>
+          <Popconfirm title={t('rec.ob.notifyItAsk', { n: picked.length })} onConfirm={() => notifyIt.mutate(undefined)}>
             <Button type="primary" icon={<MailOutlined />} loading={notifyIt.isPending}>{t('rec.ob.notifyIt', { n: picked.length })}</Button>
           </Popconfirm>
         )}
         {treeOn && picked.length > 0 && <MoveToBatchButton ids={picked} batches={batches} onDone={() => setPicked([])} />}
-        <RecruitExportMenu summary={false} scope={{ from, to }} />
+        <RecruitExportMenu summary={false} scope={{ from, to }} approvalScope={{ from: OB_ALL_FROM, to: OB_ALL_TO, ids: picked.length ? picked : rows.map((r) => r.application.id) }} />
         <span className="cell-muted">{rows.length}/{everyone.length} · {t('rec.ob.listHint')}</span>
       </Space>}
       columns={[

@@ -87,6 +87,8 @@ export const idCards = {
   oldInfo: (idNos: string[]) => api.post<Record<string, { employeeId: string | null; fingerCode: string | null }>>(`${base}/old-info`, { idNos }).then((r) => r.data),
   check: (idNos: string[]) => api.post<string[]>(`${base}/check`, { idNos }).then((r) => r.data),
   save: (items: IdCardInput[]) => api.post<{ added: number; updated: number; assigned: IdCardAssigned[] | null; renamed?: { row: number; name: string }[] | null }>(base, { items }).then((r) => r.data),
+  /** Mã vân tay lúc quét:người cũ (old=true) trả mã NV cũ + mã vân tay cũ, không cấp mới; người mới trả mã yyMMdd+3 số vừa giữ chỗ (theo ngày vào làm, không có thì hôm nay giờ VN). */
+  reserveFinger: (b: { idNo: string; startDate: string | null }) => api.post<{ fingerCode: string | null; employeeId: string | null; old: boolean; claimedBy?: string | null }>(`${base}/finger-reserve`, b).then((r) => r.data),
   /** Cấp mã NV ngay khi quét một thẻ (giữ chỗ ở máy chủ, an toàn khi nhiều máy quét cùng lúc); existing = số CCCD này đã có mã từ trước. */
   reserveCode: (b: { idNo: string; department: string; position: string; startDate: string | null; codeGroup: string; site?: string }) => api.post<{ code: string; existing: boolean; claimedBy?: string | null }>(`${base}/code-reserve`, b).then((r) => r.data),
   /** Bản nháp lưới quét chưa lưu (máy chủ lưu mã hoá, mỗi người mỗi nơi một bản). rows = 0 thì xoá. */

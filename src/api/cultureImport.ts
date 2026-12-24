@@ -4,7 +4,7 @@ import type { ImportIssue } from './healthLeave'
 export interface CultureRow {
   excelRow: number; employeeId: string; name: string; dep: string; part: string; position: string; beginningTime: string
   noExerciseCount: string; exerciseScore: string; thanksRate: string; thanksScore: string
-  unpaidHours: string; unpaidScore: string; annualLeaveHours: string; bonusScore: string
+  unpaidHours: string; unpaidScore: string; volunteerCount: string; volunteerScore: string; annualLeaveHours: string; bonusScore: string
 }
 export interface CultureIssue { excelRow: number; code: string; detail: string | null }
 export interface CulturePreview {

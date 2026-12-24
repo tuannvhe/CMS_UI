@@ -17,7 +17,7 @@ type Pt = { x: number; y: number }
  * Khung ký tự viết (canvas, pointer events: ngón tay, chuột, bút Android). Nét chỉ nằm trong bộ nhớ của trang; chỉ khi bấm Xác nhận mới trả PNG nền trong cho nơi gọi.
  * Không lưu ở localStorage / sessionStorage / IndexedDB.
  */
-export function SignaturePad({ onConfirm, busy, disabled }: { onConfirm: (png: string, strokes: number) => void; busy?: boolean; disabled?: boolean }) {
+export function SignaturePad({ onConfirm, busy, disabled, minStrokes = SIGN_MIN_STROKES, minWidthRatio = SIGN_MIN_WIDTH_RATIO }: { onConfirm: (png: string, strokes: number) => void; busy?: boolean; disabled?: boolean; minStrokes?: number; minWidthRatio?: number }) {
   const { t } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const strokes = useRef<Pt[][]>([])
@@ -79,7 +79,7 @@ export function SignaturePad({ onConfirm, busy, disabled }: { onConfirm: (png: s
 
   const clear = () => { strokes.current = []; drawing.current = null; redraw(); sync() }
   const undo = () => { strokes.current.pop(); redraw(); sync() }
-  const ready = count >= SIGN_MIN_STROKES && ratio >= SIGN_MIN_WIDTH_RATIO
+  const ready = count >= minStrokes && ratio >= minWidthRatio
   const confirm = () => {
     if (!ready || !canvas.current) return
     onConfirm(canvas.current.toDataURL('image/png'), strokes.current.length)

@@ -22,6 +22,13 @@ export const expYears = (months: number | null | undefined) => (months == null ?
  * Thứ tự ưu tiên: nhiều kinh nghiệm trước; cùng kinh nghiệm thì tuổi cao hơn (năm sinh nhỏ hơn) trước; chưa có số liệu xếp cuối; cuối cùng hồ sơ mới trước.
  * So kinh nghiệm theo nửa năm để chênh vài tháng vẫn coi như bằng nhau.
  */
+/** Kinh nghiệm đủ số năm và tháng (không làm tròn): "13 năm 6 tháng", "8 tháng", "2 năm". */
+export function expText(t: (k: string, o?: Record<string, unknown>) => string, months: number): string {
+  const y = Math.floor(months / 12), m = Math.round(months - y * 12)
+  if (y === 0) return t('rec.cvf.months', { n: m })
+  return m === 0 ? t('rec.cvf.years', { n: y }) : t('rec.cvf.yearsMonths', { y, m })
+}
+
 export function byExperienceThenAge(a: RecruitApplication, b: RecruitApplication) {
   const ea = expYears(a.expMonths), eb = expYears(b.expMonths)
   if (ea !== eb) return ea == null ? 1 : eb == null ? -1 : eb - ea
@@ -32,8 +39,7 @@ export function byExperienceThenAge(a: RecruitApplication, b: RecruitApplication
 
 export function ExpCell({ app }: { app: RecruitApplication }) {
   const { t } = useTranslation()
-  const y = expYears(app.expMonths)
-  return y == null ? <span className="cell-muted">—</span> : <span>{t('rec.cvf.years', { n: y.toLocaleString() })}{app.factsSource === 'hr' && <Tooltip title={t('rec.cvf.byHr')}> ✎</Tooltip>}{app.factsSource === 'ai' && <Tooltip title={t('rec.cvf.byAi')}> ✦</Tooltip>}</span>
+  return app.expMonths == null ? <span className="cell-muted">—</span> : <span>{expText(t, app.expMonths)}{app.factsSource === 'hr' && <Tooltip title={t('rec.cvf.byHr')}> ✎</Tooltip>}{app.factsSource === 'ai' && <Tooltip title={t('rec.cvf.byAi')}> ✦</Tooltip>}</span>
 }
 
 export function AgeCell({ app }: { app: RecruitApplication }) {
@@ -77,7 +83,7 @@ export function CvFactsInfo({ app }: { app: RecruitApplication }) {
       <div className="wide">
         <Space wrap size={6}>
           {app.factsSource === 'hr' ? <Tag>{t('rec.cvf.byHr')}</Tag> : app.factsSource === 'ai' ? <Tag color="purple">{t('rec.cvf.byAi')}</Tag> : app.factsSource === 'auto' ? <Tag color="blue">{t('rec.cvf.byCv')}</Tag> : <Tag>{t('rec.cvf.notRead')}</Tag>}
-          <Button size="small" icon={<EditOutlined />} onClick={() => { form.setFieldsValue({ fullName: app.fullName, phone: app.phone ?? '', email: app.email ?? '', department: app.department ?? undefined, birthYear: app.birthYear ?? null, expYears: expYears(app.expMonths), education: app.education ?? null }); setEditing(true) }}>{t('rec.cvf.edit')}</Button>
+          <Button size="small" icon={<EditOutlined />} onClick={() => { form.setFieldsValue({ fullName: app.fullName, phone: app.phone ?? '', email: app.email ?? '', department: app.department ?? undefined, birthYear: app.birthYear ?? null, expYears: app.expMonths == null ? null : Math.round(app.expMonths / 12 * 100) / 100, education: app.education ?? null }); setEditing(true) }}>{t('rec.cvf.edit')}</Button>
           {app.hasFile && <Button size="small" icon={<ReloadOutlined />} loading={read.isPending} onClick={() => read.mutate()}>{t('rec.cvf.read')}</Button>}
         </Space>
       </div>
@@ -206,7 +212,7 @@ export function CvDetailBlock({ app, cv, ai }: { app: RecruitApplication; cv: Cv
               <b>{x.company ? <EnText cv={cv} value={x.company} /> : '—'}</b>
               {x.position && <span className="cell-muted">· <EnText cv={cv} value={x.position} /></span>}
               {x.current && <Tag color="green">{rt('rec.cvf.current')}</Tag>}
-              {n != null && <span className="cell-muted">({n >= 12 ? rt('rec.cvf.years', { n: (Math.round(n / 6) / 2).toLocaleString('en') }) : rt('rec.cvf.months', { n })})</span>}
+              {n != null && <span className="cell-muted">({expText(rt, n)})</span>}
             </div>
           </div>
         )

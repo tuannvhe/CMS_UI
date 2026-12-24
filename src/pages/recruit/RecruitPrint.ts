@@ -1,5 +1,6 @@
 import dayjs from 'dayjs'
 import { inkUrl, photoUrl, SCORE_CRITERIA, scoreTotal, type AllInterview, type InkField, type RecruitDetail } from '../../api/recruit'
+import { expText } from './RecruitCvFacts'
 
 type T = (k: string, o?: Record<string, unknown>) => string
 
@@ -30,7 +31,7 @@ export function printSlotList(t: T, lang: string, title: string, rows: AllInterv
     <td>${r.application.hasFile ? `<img class="ph" src="${esc(abs(photoUrl(r.application.id)))}" onerror="this.style.visibility='hidden'">` : ''}</td>
     <td><b>${esc(r.application.fullName)}</b><div class="muted">${esc(r.application.position)}${r.application.department ? ` · ${esc(r.application.department)}` : ''}</div></td>
     <td>${esc(r.interview.panel.map((p) => p.interviewerName ?? p.interviewerId).join(', '))}</td>
-    <td>${r.application.expMonths != null ? esc(t('rec.cvf.years', { n: (Math.round(r.application.expMonths / 6) / 2).toLocaleString() })) : ''}${exp(r)}</td>
+    <td>${r.application.expMonths != null ? esc(expText(t, r.application.expMonths)) : ''}${exp(r)}</td>
     <td>${r.application.birthYear ?? ''}</td>
     <td>${r.application.education ? `<b>${esc(t(`rec.edu.${r.application.education}`))}</b>` : ''}${edu(r)}</td></tr>`).join('')
   return openPrint(title, '', `<h1>${esc(title)}</h1><div class="sub">${rows.length} ${esc(t('rec.slot.peopleShort'))}</div>

@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { AppstoreOutlined, AuditOutlined, CheckCircleOutlined, ClockCircleOutlined, EyeInvisibleOutlined, EyeOutlined, FileExcelOutlined, PrinterOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import dayjs from 'dayjs'
 import { useAuth } from '../../auth/AuthContext'
 import { panelWithoutHrDup, averageOfPanel, exportSlotUrl, recruit, unpackHrNote, SCORE_CRITERIA, type AllInterview, type InkField, type MyInterview, type RecruitScores } from '../../api/recruit'
 import { adminError } from '../../api/userAdmin'
@@ -12,6 +13,7 @@ import { AppModal } from '../../components/AppModal'
 import { PageBanner } from '../../components/PageBanner'
 import { useToast } from '../../hooks/useToast'
 import { CandidatePhoto, CvPane, EditEvaluationButton, isRecruitLead, isResultEditor, isSalaryViewer, evalTip, resTone, ScoreAverageBox, ScoreLine, ScorePicker, ScoreTag, UnlockButton } from './RecruitCommon'
+import { SupportPayTab } from './RecruitSupportPay'
 import { AgeCell, EduCell, EduRows, ExpCell, ExpRows } from './RecruitCvFacts'
 import { HrReviewCard } from './RecruitHrReview'
 import { printSlotList } from './RecruitPrint'
@@ -36,7 +38,12 @@ export default function RecruitInterviewsPage() {
   // HR / quản trị mặc định vào tab Tất cả; người được mời phỏng vấn chỉ có tab Của tôi
   const [all, setAll] = useState(canAll)
   const [viewing, setViewing] = useState<AllInterview | null>(null)
-  const [pending, setPending] = useState(true)
+  const [view, setView] = useState<'schedule' | 'support'>('schedule')   // tab: Lịch phỏng vấn | Ký nhận tiền hỗ trợ (HR)
+  const [factory, setFactory] = useState<string>(() => { try { return localStorage.getItem('rec.ivFactory') ?? '' } catch { return '' } })   // '' = tất cả; Bắc Ninh / Hưng Yên
+  const [pickedIv, setPickedIv] = useState<number[]>([])   // người tick chọn để xuất Excel (không chọn = xuất cả ngày / ca đang xem)
+  const pickFactory = (v: string) => { setFactory(v); setSlotPick(null); setDayPick(null); try { localStorage.setItem('rec.ivFactory', v) } catch { /* bỏ qua */ } }
+  const byFactory = <T extends { application: { factory: string | null } }>(list: T[]) => (factory ? list.filter((m) => m.application.factory === factory) : list)
+  const pending = false   // luôn hiện đủ ứng viên của các buổi (đã bỏ lựa chọn Đang chờ / Tất cả)
   const wide = Grid.useBreakpoint().xl ?? false
   const [active, setActive] = useState<MyInterview | null>(null)
   const [amending, setAmending] = useState(false)   // đang sửa phiếu đã nộp (trong 4 giờ sau phỏng vấn)
@@ -57,7 +64,7 @@ export default function RecruitInterviewsPage() {
   const errText = (e: unknown) => { const { detail, code } = adminError(e); return t(`rec.err.${detail || code}`, { defaultValue: t('usr.err.generic') }) }
   // Xem ngày cũ: chọn khoảng ngày (chỉ khi xem "Tất cả"); không chọn thì lấy 300 lượt gần nhất
   const [range, setRange] = useState<[string, string] | null>(null)
-  const rf = range?.[0], rt = range?.[1]
+  const rf = range?.[0] ?? dayjs().format('YYYY-MM-DD'), rt = range?.[1]   // mặc định chỉ từ hôm nay trở đi; ngày đã qua xem lại bằng khoảng ngày / nút "Ngày đã qua"
   const pendingEff = pending && !range
   const q = useQuery({ queryKey: ['recruit', 'myInterviews', pendingEff, rf, rt], queryFn: () => recruit.myInterviews(pendingEff, rf, rt), retry: false, refetchInterval: 60_000 })
   const sq = useQuery({ queryKey: ['recruit', 'scoring'], queryFn: recruit.scoring, staleTime: 5 * 60_000, retry: false })
@@ -80,7 +87,7 @@ export default function RecruitInterviewsPage() {
   const attend = useMutation({
     mutationFn: (v: { id: number; present: boolean }) => recruit.attend(v.id, v.present),
     onSuccess: (_d, v) => { msg.success(t(v.present ? 'rec.presentOk' : 'usr.saved')); qc.invalidateQueries({ queryKey: ['recruit'] }) },
-    onError: (e) => msg.error(errText(e)),
+    onError: (e) => msg.error(adminError(e).detail === 'attend_locked' ? t('rec.sp.attLocked') : errText(e)),
   })
   // HR mở một lượt ở tab Tất cả để chấm điểm / ghi chú như người phỏng vấn: chưa trong hội đồng thì tự thêm mình vào, rồi mở phiếu của mình
   const joinAndEvaluate = useMutation({
@@ -105,7 +112,7 @@ export default function RecruitInterviewsPage() {
   // Chia theo ca phỏng vấn: mỗi tab là một khung giờ bắt đầu (ngày + giờ); mặc định mở ca sắp tới gần nhất
   const slotOf = (v: string) => { const d = new Date(v); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }
   const slotLabel = (v: string) => new Date(v).toLocaleString(i18n.language, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-  const source: { interview: { startAt: string } }[] = (all ? qa.data : q.data) ?? []
+  const source: { interview: { startAt: string } }[] = byFactory(((all ? qa.data : q.data) ?? []) as { interview: { startAt: string }; application: { factory: string | null } }[])
   const slots = Array.from(new Map(source.map((m) => [slotOf(m.interview.startAt), m.interview.startAt])).entries()).sort(([a], [b]) => a.localeCompare(b))
   const [slotPick, setSlotPick] = useState<string | null>(null)
   const [dayPick, setDayPick] = useState<string | null>(null)
@@ -121,8 +128,9 @@ export default function RecruitInterviewsPage() {
   const daySlots = day ? slots.filter(([k]) => k.startsWith(day)) : []
   const countIn = (pred: (k: string) => boolean) => source.filter((m) => pred(slotOf(m.interview.startAt))).length
   const inSlot = <T extends { interview: { startAt: string } }>(list: T[]) => (slot ? list.filter((m) => slotOf(m.interview.startAt) === slot) : day ? list.filter((m) => dayOf(m.interview.startAt) === day) : list)
-  const items = inSlot(q.data ?? [])
-  const allItems = inSlot(qa.data ?? [])
+  const items = inSlot(byFactory(q.data ?? []))
+  const allItems = inSlot(byFactory(qa.data ?? []))
+  const pickedIvIds = pickedIv.filter((id) => allItems.some((m) => m.interview.id === id))
   // Lương lấy từ máy chủ (kiểm quyền + ghi nhật ký) chỉ khi bấm mắt, cho các hồ sơ đang hiện trong danh sách (tối đa 300)
   const salIds = [...new Set(allItems.map((m) => m.application.id))].slice(0, 300).sort((x, y) => x - y)
   const salQ = useQuery({ queryKey: ['recruit', 'salaries', salIds.join(',')], queryFn: () => recruit.salaries(salIds), enabled: salaryOk && showSal && all && salIds.length > 0, staleTime: 60_000, retry: false })
@@ -131,9 +139,26 @@ export default function RecruitInterviewsPage() {
 
   /** Điểm danh có mặt / vắng của HR cho từng lượt, ngay trên lịch. */
   const attendCell = (m: AllInterview) => {
-    if (m.interview.status !== 'planned') return <Tag>{t(`rec.iv.${m.interview.status}`)}</Tag>
     const busy = attend.isPending && attend.variables?.id === m.interview.id
-    if (m.attended) return <Tag color="green" icon={<CheckCircleOutlined />}>{t('rec.presentTag')}</Tag>
+    // Sửa được trong ngày phỏng vấn (có mặt <-> vắng mặt); qua ngày thì khoá
+    const locked = dayjs(m.interview.startAt).isBefore(dayjs().startOf('day'))
+    const stop = { onClick: (e: React.SyntheticEvent) => e.stopPropagation(), onDoubleClick: (e: React.SyntheticEvent) => e.stopPropagation() }
+    if (m.interview.status === 'no_show') return (
+      <Space size={4} wrap {...stop}>
+        <Tag color="red">{t('rec.iv.no_show')}</Tag>
+        {!locked && <Popconfirm title={t('rec.presentAsk')} onConfirm={() => attend.mutate({ id: m.interview.id, present: true })}><Button size="small" icon={<CheckCircleOutlined />} loading={busy}>{t('rec.present')}</Button></Popconfirm>}
+      </Space>
+    )
+    // Lượt đã đóng (tự huỷ khi chốt Pass/Fail, hoặc đã xong) mà ứng viên đã được điểm danh / hội đồng đã chấm thì hiện Có mặt, không hiện "Đã huỷ"
+    if (['cancelled', 'done'].includes(m.interview.status) && (m.attended || m.interview.panel.some((p) => p.result))) return <Tag color="green" icon={<CheckCircleOutlined />}>{t('rec.presentTag')}</Tag>
+    if (m.interview.status !== 'planned') return <Tag>{t(`rec.iv.${m.interview.status}`)}</Tag>
+    if (m.attended) return (
+      <Space size={4} wrap {...stop}>
+        <Tag color="green" icon={<CheckCircleOutlined />}>{t('rec.presentTag')}</Tag>
+        {!locked && <Popconfirm title={t('rec.noShowAsk')} description={t('rec.absentHint')} onConfirm={() => attend.mutate({ id: m.interview.id, present: false })}><Button danger size="small" loading={busy}>{t('rec.noShow')}</Button></Popconfirm>}
+      </Space>
+    )
+    if (locked) return <Tag>{t('rec.sp.notChecked')}</Tag>
     return (
       // Chặn click nổi bọt lên dòng (cả từ hộp xác nhận hiện ra ngoài bảng), nếu không bấm nút lại mở chi tiết ứng viên
       <Space size={4} wrap onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
@@ -195,14 +220,26 @@ export default function RecruitInterviewsPage() {
   const mineView = usePinnedColumns<MyInterview>('recruit.interviews.mine', mineCols, ['name'])
   const allView = usePinnedColumns<AllInterview>('recruit.interviews.all', allCols, ['name'])
 
+  const banner = <PageBanner avatar={<Avatar size={56} icon={<AuditOutlined />} style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }} />} title={t('nav.recruitInterviews')} subtitle={t('nav.recruitInterviewsDesc')} />
+  const factorySwitch = canAll ? <Segmented value={factory} onChange={(v) => pickFactory(String(v))} options={[{ value: '', label: t('rec.sp.fAll') }, { value: 'Bắc Ninh', label: t('rec.sp.fBn') }, { value: 'Hưng Yên', label: t('rec.sp.fHy') }]} /> : null
+  const viewSwitch = canAll ? <Segmented value={view} onChange={(v) => setView(v as 'schedule' | 'support')} options={[{ value: 'schedule', label: t('rec.sp.tabSchedule') }, { value: 'support', label: t('rec.sp.tabSupport') }]} /> : null
+  if (canAll && view === 'support') return (
+    <div className="page wide">
+      {banner}
+      <Space wrap style={{ marginBottom: 16 }}>{viewSwitch}{factorySwitch}</Space>
+      <SupportPayTab factory={factory} />
+    </div>
+  )
   return (
     <div className="page wide">
-      <PageBanner avatar={<Avatar size={56} icon={<AuditOutlined />} style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }} />} title={t('nav.recruitInterviews')} subtitle={t('nav.recruitInterviewsDesc')} />
+      {banner}
       <Space wrap style={{ marginBottom: 16 }}>
+        {viewSwitch}
+        {factorySwitch}
         {canAll && <Segmented value={all ? 'all' : 'mine'} onChange={(v) => setAll(v === 'all')} options={[{ value: 'mine', label: t('rec.viewMine') }, { value: 'all', label: t('rec.viewAll') }]} />}
-        <Segmented value={pending ? 'p' : 'a'} onChange={(v) => setPending(v === 'p')} options={[{ value: 'p', label: t('rec.fPending') }, { value: 'a', label: t('org.all') }]} />
-        <DatePicker.RangePicker allowClear placeholder={[t('rec.fFrom', { defaultValue: 'Từ ngày' }), t('rec.fTo', { defaultValue: 'Đến ngày' })]} onChange={(_, s) => setRange(s[0] && s[1] ? [s[0], s[1]] : null)} />
-        {canAll && all && <Button icon={<FileExcelOutlined />} disabled={!!day && !slot} href={exportSlotUrl(slot)}>{t('rec.slot.excel')}</Button>}
+        <DatePicker.RangePicker allowClear placeholder={[t('rec.fFrom', { defaultValue: 'Từ ngày' }), t('rec.fTo', { defaultValue: 'Đến ngày' })]} value={range ? [dayjs(range[0]), dayjs(range[1])] : null} onChange={(_, s) => setRange(s[0] && s[1] ? [s[0], s[1]] : null)} />
+        <Tooltip title={t('rec.pastHint')}><Button onClick={() => setRange(range ? null : [dayjs().subtract(30, 'day').format('YYYY-MM-DD'), dayjs().subtract(1, 'day').format('YYYY-MM-DD')])}>{range ? t('rec.backToUpcoming') : t('rec.pastDays')}</Button></Tooltip>
+        {canAll && all && <Button icon={<FileExcelOutlined />} disabled={allItems.length === 0} href={exportSlotUrl(slot, day || undefined, factory, pickedIvIds)}>{pickedIvIds.length ? t('rec.sp.excelSel', { n: pickedIvIds.length }) : t('rec.slot.excel')}</Button>}
         {canAll && all && <Button icon={<PrinterOutlined />} disabled={allItems.length === 0} onClick={() => { const label = slot ? slotLabel(slots.find(([k]) => k === slot)![1]) : t('rec.slot.all'); if (!printSlotList(t, i18n.language, `${t('nav.recruitInterviews')} · ${label}`, allItems)) msg.error(t('rec.popupBlocked')) }}>{t('rec.slot.print')}</Button>}
         <Segmented value={layout} onChange={(v) => pickLayout(v as 'cards' | 'table')} options={[{ value: 'cards', icon: <AppstoreOutlined />, label: t('rec.layoutCards') }, { value: 'table', icon: <UnorderedListOutlined />, label: t('rec.layoutTable') }]} />
       </Space>
@@ -235,7 +272,7 @@ export default function RecruitInterviewsPage() {
         </div>
       )}
       {layout === 'table' ? (all
-        ? <DataTable<AllInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={qa.isLoading} columns={allView.columns} dataSource={allItems} pagination={{ pageSize: 50, showSizeChanger: false }}
+        ? <DataTable<AllInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={qa.isLoading} columns={allView.columns} dataSource={allItems} rowSelection={{ selectedRowKeys: pickedIvIds, onChange: (k) => setPickedIv(k as number[]) }} pagination={{ pageSize: 50, showSizeChanger: false }}
             onRow={(m) => ({ onClick: () => setViewing(m), style: { cursor: 'pointer' } })} locale={{ emptyText: qa.isError ? t('usr.err.generic') : t('rec.emptyInterviews') }} />
         : <DataTable<MyInterview> tableLayout="fixed" className="rec-list" rowKey={(m) => m.interview.id} size="small" loading={q.isLoading} columns={mineView.columns} dataSource={items} pagination={{ pageSize: 50, showSizeChanger: false }}
             onRow={(m) => ({ onDoubleClick: () => setActive(m) })} locale={{ emptyText: q.isError ? t('usr.err.generic') : t('rec.emptyInterviews') }} />

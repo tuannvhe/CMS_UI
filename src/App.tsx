@@ -1,4 +1,11 @@
 ﻿import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+
+/** Địa chỉ cũ của Phản hồi công: nay là một loại tin nhắn trong Hỏi đáp (giữ ?date= nếu có). */
+function ComplaintsRedirect() {
+  const { search } = useLocation()
+  const date = new URLSearchParams(search).get('date')
+  return <Navigate to={`/qa?complaint=1${date ? `&date=${encodeURIComponent(date)}` : ''}`} replace />
+}
 import { COMMUNITY_UI, PERSON_PAY_UI } from './config/features'
 import { Spin } from 'antd'
 import { useAuth } from './auth/AuthContext'
@@ -47,6 +54,7 @@ import ExerciseSeasonsPage from './pages/evaluation/ExerciseSeasonsPage'
 import HolidaysPage from './pages/other/HolidaysPage'
 import CultureImportPage from './pages/other/CultureImportPage'
 import CultureViewPage from './pages/other/CultureViewPage'
+import DeptTasksPage from './pages/tasks/DeptTasksPage'
 import CultureMyPage from './pages/other/CultureMyPage'
 import CultureQueryPage from './pages/other/CultureQueryPage'
 import CultureAnswerPage from './pages/other/CultureAnswerPage'
@@ -91,7 +99,6 @@ import OrgStructurePage from './pages/org/OrgStructurePage'
 import AnnouncementsPage from './pages/system/AnnouncementsPage'
 import AuditPage from './pages/system/AuditPage'
 import TransfersPage from './pages/org/TransfersPage'
-import ComplaintsPage from './pages/attendance/ComplaintsPage'
 import PayslipPage from './pages/payslip/PayslipPage'
 import YearReviewPage from './pages/yearReview/YearReviewPage'
 import MonthReviewPage from './pages/yearReview/MonthReviewPage'
@@ -103,12 +110,12 @@ import PayrollConfigPage from './pages/payroll/PayrollConfigPage'
 import PayrollRetroPage from './pages/payroll/PayrollRetroPage'
 import RequestWindowsPage from './pages/payroll/RequestWindowsPage'
 import ErpRequestSyncPage from './pages/payroll/ErpRequestSyncPage'
+import ErpDictionaryPage from './pages/system/ErpDictionaryPage'
 import OtOpPositionsPage from './pages/payroll/OtOpPositionsPage'
 import AttendanceScopesPage from './pages/system/AttendanceScopesPage'
 import DataTranslationsPage from './pages/system/DataTranslationsPage'
 import PayrollPeoplePage from './pages/payroll/PayrollPeoplePage'
 import ClosingAutoPage from './pages/payroll/ClosingAutoPage'
-import ComplaintsManagePage from './pages/attendance/ComplaintsManagePage'
 import DelegationPage from './pages/requests/DelegationPage'
 import ApprovalBacklogPage from './pages/requests/ApprovalBacklogPage'
 import OvertimeOverlapPage from './pages/requests/OvertimeOverlapPage'
@@ -129,7 +136,6 @@ import ErpLinkPage from './pages/system/ErpLinkPage'
 import AccountReclaimPage from './pages/system/AccountReclaimPage'
 import CustomsDeclarationsPage from './pages/customs/CustomsDeclarationsPage'
 import CustomsReconcilePage from './pages/customs/CustomsReconcilePage'
-import FacialDiffPage from './pages/attendance/FacialDiffPage'
 import LateEarlyStatsPage from './pages/attendance/LateEarlyStatsPage'
 import CustomsInvoiceAiPage from './pages/customs/CustomsInvoiceAiPage'
 import OrgTreePage from './pages/system/OrgTreePage'
@@ -247,7 +253,6 @@ const IMPLEMENTED = new Set([
   '/payroll/config',
   '/payroll/retro',
   '/attendance/request-windows',
-  '/attendance/facial-diff',
   '/attendance/late-early-stats',
   '/attendance/ot-op-positions',
   '/payroll/retro/approve',
@@ -287,6 +292,7 @@ const IMPLEMENTED = new Set([
   '/other/work-special',
   '/other/holidays',
   '/other/culture-import',
+  '/other/dept-tasks',
   '/other/culture-view',
   '/other/culture-my',
   '/other/culture-query',
@@ -373,14 +379,15 @@ export default function App() {
         <Route path="payroll" element={<RequireAdmin><PayrollPage /></RequireAdmin>} />
         <Route path="payroll/config" element={<RequireAdmin><PayrollConfigPage /></RequireAdmin>} />
         <Route path="system/erp-sync" element={<RequireAdmin><ErpRequestSyncPage /></RequireAdmin>} />
+        <Route path="system/erp-dictionary" element={<RequireAdmin><ErpDictionaryPage /></RequireAdmin>} />
         <Route path="attendance/request-windows" element={<RequireAdmin><RequestWindowsPage /></RequireAdmin>} />
         <Route path="attendance/ot-op-positions" element={<RequireAdmin><OtOpPositionsPage /></RequireAdmin>} />
         <Route path="payroll/retro" element={<RequireAdmin><PayrollRetroPage /></RequireAdmin>} />
         <Route path="payroll/retro/approve" element={<RequireAdmin><PayrollRetroPage mode="approve" /></RequireAdmin>} />
         <Route path="payroll/people" element={PERSON_PAY_UI ? <RequireAdmin><PayrollPeoplePage /></RequireAdmin> : <Navigate to="/payroll" replace />} />
         <Route path="attendance/closing-auto" element={<RequireAdmin><ClosingAutoPage /></RequireAdmin>} />
-        <Route path="attendance/complaints" element={<RequireStaff><ComplaintsPage /></RequireStaff>} />
-        <Route path="attendance/complaints/manage" element={<RequireAdmin><ComplaintsManagePage /></RequireAdmin>} />
+        <Route path="attendance/complaints" element={<ComplaintsRedirect />} />
+        <Route path="attendance/complaints/manage" element={<Navigate to="/qa/manage" replace />} />
         <Route path="trips/hy-orders" element={<RequireStaff><HyOrdersPage /></RequireStaff>} />
         <Route path="trips/hy-support-request" element={<RequireStaff><HySupportRequestPage /></RequireStaff>} />
         <Route path="org/id-cards" element={<RequireAdmin><IdCardsPage /></RequireAdmin>} />
@@ -408,6 +415,7 @@ export default function App() {
         <Route path="other/work-special" element={<RequireAdmin><WorkSpecialPage /></RequireAdmin>} />
         <Route path="other/holidays" element={<RequireAdmin><HolidaysPage /></RequireAdmin>} />
         <Route path="other/culture-import" element={<RequireAdmin><CultureImportPage /></RequireAdmin>} />
+        <Route path="other/dept-tasks" element={<RequireAdmin><DeptTasksPage /></RequireAdmin>} />
         <Route path="other/culture-view" element={<RequireAdmin><CultureViewPage /></RequireAdmin>} />
         <Route path="other/culture-my" element={<RequireStaff><CultureMyPage /></RequireStaff>} />
         <Route path="other/culture-query" element={<RequireStaff><CultureQueryPage /></RequireStaff>} />
@@ -462,7 +470,6 @@ export default function App() {
         <Route path="system/erp-link" element={<RequireAdmin><ErpLinkPage /></RequireAdmin>} />
         <Route path="system/account-reclaim" element={<RequireAdmin><AccountReclaimPage /></RequireAdmin>} />
         <Route path="customs/declarations" element={<RequireAdmin><CustomsDeclarationsPage /></RequireAdmin>} />
-        <Route path="attendance/facial-diff" element={<RequireAdmin><FacialDiffPage /></RequireAdmin>} />
         <Route path="attendance/late-early-stats" element={<RequireAdmin><LateEarlyStatsPage /></RequireAdmin>} />
         <Route path="customs/reconcile" element={<RequireAdmin><CustomsReconcilePage /></RequireAdmin>} />
         <Route path="customs/invoice-ai" element={<RequireAdmin><CustomsInvoiceAiPage /></RequireAdmin>} />

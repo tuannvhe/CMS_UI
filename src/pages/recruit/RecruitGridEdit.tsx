@@ -202,7 +202,7 @@ function TextCell({ v, area, style, title, placeholder, autoFocus, onCommit }: {
 
 /** Ô số; years = hiện theo năm (bước 0,5) nhưng lưu theo tháng. */
 function NumberCell({ v, years, style, title, min, max, autoFocus, onCommit }: { v: number | null; years: boolean; style: CSSProperties; title?: string; min?: number; max?: number; autoFocus?: boolean; onCommit: (x: GridValue) => void }) {
-  const shown = v == null ? null : years ? Math.round(v / 6) / 2 : v
+  const shown = v == null ? null : years ? Math.round(v / 12 * 100) / 100 : v
   const [s, setS] = useState<number | null>(shown)
   const done = () => { if (s !== shown) onCommit(s == null ? null : years ? Math.round(s * 12) : Math.round(s)) }
   return <InputNumber size="small" autoFocus={autoFocus} style={style} title={title} min={min} max={max} step={years ? 0.5 : 1} value={s} onChange={(x) => setS(x == null ? null : Number(x))} onBlur={done} onPressEnter={done} />

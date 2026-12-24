@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.app.json", "compilerOptions": { "incremental": false, "tsBuildInfoFile": null }, "include": ["src/vite-env.d.ts", "src/pages/recruit/RecruitInterviewsPage.tsx", "src/pages/recruit/RecruitPage.tsx", "src/pages/recruit/RecruitHrReview.tsx"] }

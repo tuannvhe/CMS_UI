@@ -25,7 +25,7 @@ export function IdCardErpSyncCard() {
   })
   const run = useMutation({
     mutationFn: idCardErpSync.run,
-    onSuccess: (r) => { msg.success(t('idcSync.ran', { c: r.checked, u: r.updated, s: r.same, n: r.notInErp, k: r.skipped, f: r.failed })); qc.invalidateQueries({ queryKey: KEY }) },
+    onSuccess: (r) => { msg.success(t('idcSync.ran', { c: r.checked, u: r.updated, s: r.same, n: r.notInErp, k: r.skipped, f: r.failed }) + ' ' + t('idcSync.ranFull', { a: r.created ?? 0, b: r.createFailed ?? 0, c: r.createNotReady ?? 0, d: r.promoted ?? 0 })); qc.invalidateQueries({ queryKey: KEY }) },
     onError: (e) => msg.error(errText(e)),
   })
   const d = q.data

@@ -1,11 +1,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Avatar, Button, Dropdown, Empty, Image, Input, List, Skeleton, Tag, Tooltip } from 'antd'
+import dayjs from 'dayjs'
 import { ArrowLeftOutlined, CloseOutlined, CommentOutlined, EditOutlined, MessageOutlined, PictureOutlined, SearchOutlined, SendOutlined, SettingOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useQaDots } from '../hooks/useQaDots'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { qa, QA_DEFAULT_CHANNEL, type QaChannel, type QaImage, type QaMode, type QaPost, type QaThread } from '../api/qa'
+import { qa, QA_DEFAULT_CHANNEL, type CmpCategory, type QaChannel, type QaImage, type QaMode, type QaPost, type QaThread } from '../api/qa'
 import { adminError } from '../api/userAdmin'
 import { useToast } from '../hooks/useToast'
 import { EmojiPicker } from './EmojiPicker'
@@ -13,6 +14,9 @@ import { QaTemplatesModal } from './QaTemplatesModal'
 import { SearchBox } from './SearchBox'
 import { emojify, isJumboEmoji } from '../utils/emoticons'
 import { niceName } from '../utils/names'
+
+/** Sau khi nhân sự xác nhận phản hồi công đúng: mở form tạo đơn bổ sung cho nhân viên đó (form mở sẵn mã nhân viên và ngày). */
+const CMP_FIX_PATH: Partial<Record<CmpCategory, string>> = { missing_in: '/finger-forms', missing_out: '/finger-forms', wrong_ot: '/overtime', wrong_leave: '/leave' }
 
 const MAX_IMAGES = 4
 const MAX_IMAGE_MB = 10
@@ -134,6 +138,7 @@ export function QaWorkspace({ mode, popup, onMode, paused, target }: {
   const [composing, setComposing] = useState(false)   // nhân viên đang soạn tin mới (chưa có chủ đề)
   const [draft, setDraft] = useState('')
   const [tplOpen, setTplOpen] = useState(false)
+  const cmpTitle = (th: QaThread) => (th.complaint ? `${t('qa.cmp.title', { date: dayjs(th.complaint.date).format('DD/MM/YYYY') })} · ${t(`cmp.cat.${th.complaint.category}`)}` : th.title)
 
   const list = useQuery({ queryKey: ['qa', mode, 'all', search, pendingOnly], queryFn: () => qa.allThreads(mode, mode === 'manage' ? { search: search || undefined, pendingOnly } : undefined), retry: false, refetchInterval: 30_000, enabled: !paused })
   const conv = useQuery({ queryKey: ['qa', 'conv', mode, channel, group], queryFn: () => qa.conversation(mode, channel, group!), enabled: !!group && !paused, retry: false,
@@ -220,15 +225,15 @@ export function QaWorkspace({ mode, popup, onMode, paused, target }: {
 
   // Danh sách chủ đề một dòng kiểu Messenger: ảnh đại diện, tên + giờ, xem trước + chấm "cần xử lý"
   const preview = (th: QaThread) => {
-    const text = emojify(th.lastText || th.title)
+    const text = emojify(th.lastText || cmpTitle(th))
     const who = th.awaitingStaff ? (mode === 'manage' ? '' : `${t('qa.youAsked')}: `) : `${th.lastByName ? niceName(th.lastByName) : 'HR'}: `
     return who + text
   }
   const item = (th: QaThread) => (
-    <List.Item title={th.title} className={`qm-item${th.groupId === group ? ' on' : ''}${th.awaitingStaff && mode === 'manage' ? ' unread' : ''}`} onClick={() => { setComposing(false); open(th.groupId, th.channel) }}>
+    <List.Item title={cmpTitle(th)} className={`qm-item${th.groupId === group ? ' on' : ''}${th.awaitingStaff && mode === 'manage' ? ' unread' : ''}`} onClick={() => { setComposing(false); open(th.groupId, th.channel) }}>
       <PersonAvatar soft name={mode === 'manage' ? th.employeeName : (th.awaitingStaff ? th.employeeName : th.lastByName ?? 'HR')} id={mode === 'manage' ? th.employeeId : th.groupId} size={44} src={mode === 'manage' || th.awaitingStaff ? th.avatarUrl : th.lastByAvatarUrl} />
       <div className="qm-main">
-        <div className="qm-top"><b>{mode === 'manage' ? niceName(th.employeeName) : th.title}</b><time dateTime={th.lastAt} title={when(th.lastAt)}>{shortWhen(th.lastAt)}</time></div>
+        <div className="qm-top"><b>{mode === 'manage' ? niceName(th.employeeName) : cmpTitle(th)}</b><time dateTime={th.lastAt} title={when(th.lastAt)}>{shortWhen(th.lastAt)}</time></div>
         <div className="qm-sub">
           <span className="qm-preview">{preview(th)}</span>
           {th.posts > 1 && <span className="qm-n">{th.posts}</span>}
@@ -239,7 +244,7 @@ export function QaWorkspace({ mode, popup, onMode, paused, target }: {
   )
   // Người vừa hỏi vừa trả lời được: hai tab chuyển giữa màn /qa và /qa/manage
   const tabs = [
-    ...(dots.canAsk && !dots.canManage ? [{ key: 'mine' as const, path: '/qa', label: t('qa.tabMine'), count: 0, dot: dots.reply }] : []),
+    ...(dots.canAsk ? [{ key: 'mine' as const, path: '/qa', label: t('qa.tabMine'), count: 0, dot: dots.reply }] : []),
     ...(dots.canManage ? [{ key: 'manage' as const, path: '/qa/manage', label: t('qa.tabStaff'), count: dots.pendingCount, dot: false }] : []),
   ]
 
@@ -342,9 +347,12 @@ export function QaWorkspace({ mode, popup, onMode, paused, target }: {
                 <Button type="text" shape="circle" className="qc-back" icon={<ArrowLeftOutlined />} onClick={() => open(null)} aria-label={t('qa.back')} />
                 <PersonAvatar soft name={conv.data.thread.employeeName} id={conv.data.thread.employeeId} size={40} src={conv.data.thread.avatarUrl} />
                 <div className="qc-head-text">
-                  <h3>{conv.data.thread.title}</h3>
+                  <h3>{cmpTitle(conv.data.thread)}</h3>
                   <span>{niceName(conv.data.thread.employeeName)} · {conv.data.thread.employeeId}{conv.data.thread.department ? ` · ${conv.data.thread.department}` : ''}</span>
                 </div>
+                {mode === 'manage' && conv.data.thread.complaint && CMP_FIX_PATH[conv.data.thread.complaint.category] && (
+                  <Button size="small" onClick={() => navigate(`${CMP_FIX_PATH[conv.data!.thread.complaint!.category]}?employee=${encodeURIComponent(conv.data!.thread.employeeId)}&date=${conv.data!.thread.complaint!.date}`)}>{t('qa.cmp.createForm')}</Button>
+                )}
                 <span className="qc-head-state">{state(conv.data.thread)}</span>
               </header>
               <div className="qc-posts" ref={scroller} onScroll={onScroll}>

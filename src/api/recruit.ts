@@ -191,7 +191,7 @@ const form = (v: Record<string, unknown>) => {
 /** Đường dẫn xem CV (PDF) — cùng nguồn gốc nên cookie phiên tự gửi kèm, không có đường dẫn công khai. */
 export interface ImportResult { created: number; errors: { row: number; reason: string }[] }
 /** Excel danh sách một ca phỏng vấn (slot = "yyyy-MM-dd HH:mm", trống = mọi lượt đang chờ) và bảng xếp hạng theo vị trí. */
-export const exportSlotUrl = (slot: string) => `/api/admin/recruit/interviews/export?slot=${encodeURIComponent(slot)}`
+export const exportSlotUrl = (slot: string, day?: string, factory?: string, ids?: number[]) => `/api/admin/recruit/interviews/export?slot=${encodeURIComponent(slot)}${day ? `&date=${day}` : ''}${factory ? `&factory=${encodeURIComponent(factory)}` : ''}${ids?.length ? `&ids=${ids.join(',')}` : ''}`
 export const exportRankingUrl = (position?: string) => `/api/admin/recruit/ranking/export${position ? `?position=${encodeURIComponent(position)}` : ''}`
 export const importTemplateUrl = '/api/admin/recruit/import/template'
 // Màn đánh giá / phỏng vấn (admin = false) luôn xin bản đã che lương, kể cả khi người mở là HR (máy chủ bỏ qua khi chưa bật che)
@@ -364,7 +364,7 @@ export const recruit = {
   resultMailDraft: (id: number, lang: MailLang) => api.get<ResultMailDraft>(`/admin/recruit/${id}/result-mail`, { params: { lang } }).then((r) => r.data),
   mailTemplates: () => api.get<RecruitMailTemplate[]>('/admin/recruit/mail-templates').then((r) => r.data),
   /** Gửi MỘT thư báo IT chuẩn bị thiết bị, tài khoản cho các người nhận việc đã chọn. */
-  notifyIt: (ids: number[]) => api.post<{ count: number; to: string[]; cc: string[] }>('/admin/recruit/onboarding/notify-it', { ids }).then((r) => r.data),
+  notifyIt: (ids: number[], force?: boolean) => api.post<{ count: number; to: string[]; cc: string[] }>('/admin/recruit/onboarding/notify-it', { ids }, { params: force ? { force: true } : undefined }).then((r) => r.data),
   saveMailTemplate: (key: string, b: { name: string; subject: string; html: string; to?: string[]; cc?: string[] }) => api.put<RecruitMailTemplate>(`/admin/recruit/mail-templates/${encodeURIComponent(key)}`, b).then((r) => r.data),
   resetMailTemplate: (key: string) => api.delete(`/admin/recruit/mail-templates/${encodeURIComponent(key)}`).then(() => undefined),
   mailDraft: (id: number, b: RecruitMailSend) => api.post<RecruitMailDraft>(`/admin/recruit/${id}/mail/draft`, b).then((r) => r.data),
@@ -446,6 +446,20 @@ export const recruitApplicantsExport = (s: ExportScope, withSalary: boolean, col
 /** Người đã đến nhận việc thực tế (ảnh + thông tin cá nhân); kind chọn thêm cột lương hiện tại / mong muốn (cần quyền Xem lương) hoặc offer (cần quyền Xem offer). */
 export const recruitOnboardedExport = (s: ExportScope, kind: 'base' | 'salary' | 'offer' = 'base', cols?: string[]) =>
   downloadXlsx(kind === 'salary' ? '/admin/recruit-salary/export-onboarded' : kind === 'offer' ? '/admin/recruit-offer/export-onboarded' : '/admin/recruit/export/onboarded', scopeParams(s, cols), `NhanViecThucTe_${s.from}_${s.to}.xlsx`)
+/** File "Mẫu gửi phê duyệt nhân sự mới" (cột như sheet mẫu, kèm điểm giám khảo vòng 1 + vòng 2); chỉ người có quyền Xem offer. */
+export const recruitApprovalExport = (s: ExportScope) => downloadXlsx('/admin/recruit-offer/export-approval', scopeParams(s), `PheDuyetNhanSuMoi_${s.from}_${s.to}.xlsx`)
+/** Bảng ký xác nhận nhận tiền hỗ trợ phỏng vấn: người đã điểm danh có mặt trong ngày, HR nhập địa chỉ / km / số tiền, ứng viên ký, xuất Excel đúng mẫu. */
+export interface SupportPayItem {
+  interviewId: number; applicationId: number; fullName: string; position: string; department: string | null; startAt: string; round: number
+  address: string | null; km: number | null; amount: number | null; signed: boolean; signedAt: string | null; saved: boolean; factory: string | null; signedByName: string | null
+}
+export const supportPay = {
+  list: (date: string) => api.get<SupportPayItem[]>('/admin/recruit/support-pay', { params: { date } }).then((r) => r.data),
+  save: (id: number, body: { date: string; address: string | null; km: number | null; amount: number | null }) => api.put(`/admin/recruit/support-pay/${id}`, body).then((r) => r.data),
+  sign: (id: number, date: string, png: string) => api.post(`/admin/recruit/support-pay/${id}/sign`, { date, png }).then((r) => r.data),
+  clearSign: (id: number) => api.delete(`/admin/recruit/support-pay/${id}/sign`).then((r) => r.data),
+  exportXlsx: (date: string, unit?: string, ids?: number[]) => downloadXlsx('/admin/recruit/support-pay/export', { date, unit: unit || undefined, ids: ids?.length ? ids.join(',') : undefined }, `KyNhanTienHoTro_${date}.xlsx`),
+}
 export const recruitHiresExport = (s: ExportScope, cols?: string[]) => downloadXlsx('/admin/recruit-offer/export', scopeParams(s, cols), `NhanVienMoi_${s.from}_${s.to}.xlsx`)
 
 /** Tên cột Excel HR được chọn khi xuất (khớp dòng tiêu đề do máy chủ tạo). */

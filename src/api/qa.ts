@@ -1,7 +1,10 @@
 import { api } from './client'
 
 export type QaChannel = 'salary' | 'common'
-export interface QaThread { channel: QaChannel; groupId: string; title: string; employeeId: string; employeeName: string; department: string | null; createdAt: string; posts: number; lastAt: string; lastByName: string | null; awaitingStaff: boolean; /** Nội dung tin mới nhất (đã bỏ mã ảnh, tối đa 140 ký tự) */ lastText?: string | null; /** Ảnh đại diện người hỏi / người nhắn cuối (null = chưa có ảnh) */ avatarUrl?: string | null; lastByAvatarUrl?: string | null }
+/** Loại phản hồi công (chủ đề hỏi đáp có ngày công + loại; từ 21/12/2026 gộp vào Hỏi đáp). */
+export const CMP_CATEGORIES = ['missing_in', 'missing_out', 'wrong_ot', 'wrong_leave', 'wrong_hours', 'other'] as const
+export type CmpCategory = (typeof CMP_CATEGORIES)[number]
+export interface QaThread { channel: QaChannel; groupId: string; title: string; employeeId: string; employeeName: string; department: string | null; createdAt: string; posts: number; lastAt: string; lastByName: string | null; awaitingStaff: boolean; /** Có = chủ đề là phản hồi công cho ngày này (yyyy-MM-dd) */ complaint?: { date: string; category: CmpCategory } | null; /** Nội dung tin mới nhất (đã bỏ mã ảnh, tối đa 140 ký tự) */ lastText?: string | null; /** Ảnh đại diện người hỏi / người nhắn cuối (null = chưa có ảnh) */ avatarUrl?: string | null; lastByAvatarUrl?: string | null }
 export interface QaPost { id: number; employeeId: string; name: string; department: string | null; content: string; createdAt: string; isAsker: boolean; images?: string[]; avatarUrl?: string | null }
 /** Ảnh vừa tải lên, chờ gửi kèm: key đưa vào images khi gửi, url để xem trước. */
 export interface QaImage { key: string; url: string }
@@ -33,7 +36,7 @@ export const qa = {
     const [a, b] = await Promise.all((['common', 'salary'] as QaChannel[]).map((ch) => qa.threads(mode, ch, p)))
     return [...a, ...b].sort((x, y) => (x.lastAt < y.lastAt ? 1 : x.lastAt > y.lastAt ? -1 : 0))
   },
-  ask: (ch: QaChannel, b: { title: string; content: string; images?: string[] }) => api.post<{ groupId: string }>(`/qa/${ch}/threads`, b).then((r) => r.data),
+  ask: (ch: QaChannel, b: { title: string; content: string; images?: string[]; workDate?: string; category?: CmpCategory }) => api.post<{ groupId: string }>(`/qa/${ch}/threads`, b).then((r) => r.data),
   reply: (mode: QaMode, ch: QaChannel, group: string, content: string, images?: string[]) => api.post(`${base(mode, ch)}/threads/${encodeURIComponent(group)}/reply`, { content, images }).then(() => undefined),
   uploadImage: (mode: QaMode, file: File) => {
     const fd = new FormData()

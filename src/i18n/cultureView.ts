@@ -9,7 +9,7 @@ export const CULTURE_VIEW_BUNDLES = {
       col: {
         id: 'ID', createdate: 'Ngày nhập', userid: 'Người nhập', empid: 'Mã NV', employeeid: 'Mã NV', employeesid: 'Mã NV', names: 'Họ tên', name: 'Họ tên', fullname: 'Họ tên', dep: 'Bộ phận', department: 'Bộ phận', part: 'Part', position: 'Chức vụ',
         beginningtime: 'Ngày vào', solankhongthamgiatheduc: 'Số lần không tập thể dục', sodiemvanhoa: 'Điểm thể dục', tylevietsocamon: 'Tỷ lệ sổ cảm ơn', sodiemvietsocamon: 'Điểm sổ cảm ơn',
-        sogionghikhongphep: 'Giờ nghỉ không phép', sodiem_nghikhongphep: 'Điểm chuyên cần', sogionghipheptrongnam: 'Giờ nghỉ phép năm', sodiemcong: 'Điểm cộng',
+        sogionghikhongphep: 'Giờ nghỉ không phép', sodiem_nghikhongphep: 'Điểm chuyên cần', sogionghipheptrongnam: 'Giờ nghỉ phép năm', sodiemcong: 'Điểm cộng chuyên cần', solanthamgiatinhnguyen: 'Hiến máu: số lần', sodiemcongtinhnguyen: 'Hiến máu: điểm cộng',
       },
     },
   },
@@ -22,7 +22,7 @@ export const CULTURE_VIEW_BUNDLES = {
       col: {
         id: 'ID', createdate: 'Entered on', userid: 'Entered by', empid: 'Employee ID', employeeid: 'Employee ID', employeesid: 'Employee ID', names: 'Name', name: 'Name', fullname: 'Name', dep: 'Department', department: 'Department', part: 'Part', position: 'Position',
         beginningtime: 'Start date', solankhongthamgiatheduc: 'Exercise skipped', sodiemvanhoa: 'Exercise points', tylevietsocamon: 'Thank-you rate', sodiemvietsocamon: 'Thank-you points',
-        sogionghikhongphep: 'Unpaid leave hours', sodiem_nghikhongphep: 'Attendance points', sogionghipheptrongnam: 'Annual leave hours', sodiemcong: 'Bonus points',
+        sogionghikhongphep: 'Unpaid leave hours', sodiem_nghikhongphep: 'Attendance points', sogionghipheptrongnam: 'Annual leave hours', sodiemcong: 'Attendance bonus points', solanthamgiatinhnguyen: 'Blood donation: times', sodiemcongtinhnguyen: 'Blood donation: bonus',
       },
     },
   },
@@ -35,7 +35,7 @@ export const CULTURE_VIEW_BUNDLES = {
       col: {
         id: 'ID', createdate: '입력일', userid: '입력자', empid: '사번', employeeid: '사번', employeesid: '사번', names: '이름', name: '이름', fullname: '이름', dep: '부서', department: '부서', part: 'Part', position: '직위',
         beginningtime: '입사일', solankhongthamgiatheduc: '운동 불참 횟수', sodiemvanhoa: '운동 점수', tylevietsocamon: '감사노트 작성률', sodiemvietsocamon: '감사노트 점수',
-        sogionghikhongphep: '무단결근 시간', sodiem_nghikhongphep: '근태 점수', sogionghipheptrongnam: '연차 시간', sodiemcong: '가점',
+        sogionghikhongphep: '무단결근 시간', sodiem_nghikhongphep: '근태 점수', sogionghipheptrongnam: '연차 시간', sodiemcong: '근태 가점', solanthamgiatinhnguyen: '헌혈 횟수', sodiemcongtinhnguyen: '헌혈 가점',
       },
     },
   },
