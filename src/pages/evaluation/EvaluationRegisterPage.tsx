@@ -24,7 +24,8 @@ export default function EvaluationRegisterPage() {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [searchParams] = useSearchParams()
-  const [view, setView] = useState<'new' | 'created'>('new')
+  /* 2026-12-24 [Truong] - open on the "Đơn đã tạo" tab by default; links from notifications (?auto / ?overdue) still open "Đăng ký mới" */
+  const [view, setView] = useState<'new' | 'created'>(searchParams.get('auto') || searchParams.get('overdue') ? 'new' : 'created')
   const [department, setDepartment] = useState<string>()
   const [employeeId, setEmployeeId] = useState('')
   const [dueRange, setDueRange] = useState<[Dayjs, Dayjs] | null>(null)   // khoảng hạn đánh giá (trống = theo cửa sổ đề xuất mặc định)
