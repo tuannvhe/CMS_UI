@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Button, Card, Checkbox, DatePicker, Empty, Form, Input, Modal, Popconfirm, Radio, Select, Space, Switch, Tag, TimePicker } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { BellOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons'
+import { BellOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined, SendOutlined, TeamOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -19,7 +19,7 @@ export function GroupsPanel({ ctx }: { ctx: DeptContext }) {
   const toast = useToast()
   const errText = useErrText()
   const qc = useQueryClient()
-  const [editing, setEditing] = useState<DeptGroup | 'new'>()
+  const [editing, setEditing] = useState<DeptGroup | 'new' | 'person'>()
   const q = useQuery({ queryKey: ['dept-tasks', 'messages', ctx.dept], queryFn: () => deptTasks.messages(ctx.dept), retry: false })
   return (
     <>
@@ -27,11 +27,12 @@ export function GroupsPanel({ ctx }: { ctx: DeptContext }) {
       {q.isError && <Alert type="error" showIcon title={errText(q.error)} style={{ marginBottom: 16 }} />}
       <Space wrap style={{ marginBottom: 16 }}>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>{t('dt.zalo.add')}</Button>
+        <Button icon={<UserAddOutlined />} onClick={() => setEditing('person')}>{t('dt.person.add')}</Button>
         <span className="cell-muted">{t('dt.zalo.intro')}</span>
       </Space>
       {ctx.groups.length === 0 && <Card><Empty description={t('dt.zalo.none')} /></Card>}
       {ctx.groups.map((g) => <GroupCard key={g.id} ctx={ctx} group={g} rows={(q.data ?? []).filter((x) => x.message.groupId === g.id)} loading={q.isLoading} onEdit={() => setEditing(g)} />)}
-      {editing && <GroupModal ctx={ctx} group={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); toast.success(t('dt.saved')); qc.invalidateQueries({ queryKey: ['dept-tasks'] }) }} />}
+      {editing && <GroupModal ctx={ctx} group={typeof editing === 'string' ? undefined : editing} person={editing === 'person' || (typeof editing === 'object' && editing.isPerson)} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); toast.success(t('dt.saved')); qc.invalidateQueries({ queryKey: ['dept-tasks'] }) }} />}
     </>
   )
 }
@@ -86,7 +87,7 @@ function GroupCard({ ctx, group: g, rows, loading, onEdit }: { ctx: DeptContext;
   ]
   return (
     <Card style={{ marginBottom: 16 }}
-      title={<Space wrap>{g.name}{g.lastTestOk === true ? <Tag color="green">{t('dt.zalo.connected')}</Tag> : g.lastTestOk === false ? <Tag color="red">{t('dt.zalo.failed')}</Tag> : <Tag color="orange">{t('dt.zalo.notTested')}</Tag>}</Space>}
+      title={<Space wrap>{g.isPerson ? <UserOutlined /> : <TeamOutlined />}{g.name}{g.isPerson && <Tag>{t('dt.person.tag')}</Tag>}{g.lastTestOk === true ? <Tag color="green">{t('dt.zalo.connected')}</Tag> : g.lastTestOk === false ? <Tag color="red">{t('dt.zalo.failed')}</Tag> : <Tag color="orange">{t('dt.zalo.notTested')}</Tag>}</Space>}
       extra={
         <Space wrap>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>{t('dt.msg.add')}</Button>
@@ -146,10 +147,12 @@ function MessageModal({ ctx, group, message: m, onClose, onSaved }: { ctx: DeptC
 
 interface GroupForm { name: string; zaloGroupId: string; zaloLink?: string; remindOn: boolean; remindAt: Dayjs }
 
-function GroupModal({ ctx, group, onClose, onSaved }: { ctx: DeptContext; group?: DeptGroup; onClose: () => void; onSaved: () => void }) {
+/** Thêm / sửa nơi nhận tin: nhóm Zalo, hoặc chat riêng với một người (person). */
+function GroupModal({ ctx, group, person, onClose, onSaved }: { ctx: DeptContext; group?: DeptGroup; person: boolean; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
   const errText = useErrText()
+  const k = person ? 'dt.person' : 'dt.zalo'
   const [form] = Form.useForm<GroupForm>()
   const remindOn = Form.useWatch('remindOn', form)
   const onError = (e: unknown) => toast.error(errText(e))
@@ -161,26 +164,27 @@ function GroupModal({ ctx, group, onClose, onSaved }: { ctx: DeptContext; group?
     onSuccess: onSaved, onError,
   })
   const detect = useMutation({
-    mutationFn: deptTasks.detectGroup, onError,
+    mutationFn: () => deptTasks.detectGroup(person), onError,
     onSuccess: (r) => {
-      if (!r.found || !r.group) { toast.warning(t('dt.zalo.notFound')); return }
+      if (!r.found || !r.group) { toast.warning(t(`${k}.notFound`)); return }
       form.setFieldValue('zaloGroupId', r.group.groupId)
-      toast.success(t('dt.zalo.found', { from: r.group.from ?? '?' }))
+      if (person && r.group.from && !form.getFieldValue('name')) form.setFieldValue('name', r.group.from)
+      toast.success(t(`${k}.found`, { from: r.group.from ?? '?' }))
     },
   })
   return (
-    <Modal open title={t(group ? 'dt.zalo.edit' : 'dt.zalo.add')} okText={t('dt.save')} cancelText={t('dt.cancel')} confirmLoading={save.isPending} onCancel={onClose} onOk={() => form.submit()}>
-      <Alert type="info" showIcon title={t('dt.zalo.steps')} style={{ marginBottom: 16 }} />
+    <Modal open title={t(group ? `${k}.edit` : `${k}.add`)} okText={t('dt.save')} cancelText={t('dt.cancel')} confirmLoading={save.isPending} onCancel={onClose} onOk={() => form.submit()}>
+      <Alert type="info" showIcon title={t(`${k}.steps`)} style={{ marginBottom: 16 }} />
       <Form<GroupForm> form={form} layout="vertical" onFinish={(v) => save.mutate(v)}
         initialValues={{ name: group?.name, zaloGroupId: group?.zaloGroupId, zaloLink: group?.zaloLink ?? undefined, remindOn: group?.remindOn ?? false, remindAt: dayjs(group?.remindAt ?? '08:00', 'HH:mm') }}>
-        <Form.Item name="name" label={t('dt.zalo.name')} extra={t('dt.zalo.nameHint')} rules={[{ required: true, whitespace: true, message: t('dt.err.invalid_group_name') }]}><Input maxLength={100} autoFocus /></Form.Item>
-        <Form.Item label={t('dt.zalo.groupId')} required>
+        <Form.Item name="name" label={t(`${k}.name`)} extra={t(`${k}.nameHint`)} rules={[{ required: true, whitespace: true, message: t(person ? 'dt.person.needName' : 'dt.err.invalid_group_name') }]}><Input maxLength={100} autoFocus /></Form.Item>
+        <Form.Item label={t(`${k}.groupId`)} required>
           <Space align="start">
-            <Form.Item name="zaloGroupId" noStyle rules={[{ required: true, whitespace: true, message: t('dt.err.no_group_id') }]}><Input maxLength={100} placeholder="zgr-…" style={{ width: 280 }} aria-label={t('dt.zalo.groupId')} /></Form.Item>
-            <Button icon={<SearchOutlined />} disabled={!ctx.zaloConfigured} loading={detect.isPending} onClick={() => detect.mutate()}>{t('dt.zalo.detect')}</Button>
+            <Form.Item name="zaloGroupId" noStyle rules={[{ required: true, whitespace: true, message: t(person ? 'dt.person.needId' : 'dt.err.no_group_id') }]}><Input maxLength={100} placeholder={person ? undefined : 'zgr-…'} style={{ width: 280 }} aria-label={t(`${k}.groupId`)} /></Form.Item>
+            <Button icon={<SearchOutlined />} disabled={!ctx.zaloConfigured} loading={detect.isPending} onClick={() => detect.mutate()}>{t(`${k}.detect`)}</Button>
           </Space>
         </Form.Item>
-        <Form.Item name="zaloLink" label={t('dt.zalo.link')}><Input maxLength={300} placeholder="https://zalo.me/g/…" /></Form.Item>
+        {!person && <Form.Item name="zaloLink" label={t('dt.zalo.link')}><Input maxLength={300} placeholder="https://zalo.me/g/…" /></Form.Item>}
         <Form.Item label={t('dt.zalo.remind')} extra={t('dt.zalo.remindHint')}>
           <Space>
             <Form.Item name="remindOn" valuePropName="checked" noStyle><Switch aria-label={t('dt.zalo.remind')} /></Form.Item>

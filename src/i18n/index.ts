@@ -7,6 +7,8 @@ import { ACCOUNT_RECLAIM_BUNDLES } from './accountReclaim'
 import { CUSTOMS_RECONCILE_BUNDLES } from './customsReconcile'
 import { LATE_EARLY_STATS_BUNDLES } from './lateEarlyStats'
 import { CULTURE_IMPORT_BUNDLES } from './cultureImport'
+import { CALIBRATION_BUNDLES } from './calibration'
+import { FOREIGN_WORKERS_BUNDLES, FOREIGN_WORKERS_ZH } from './foreignWorkers'
 import { CULTURE_VIEW_BUNDLES } from './cultureView'
 import { CULTURE_QUERY_BUNDLES } from './cultureQuery'
 import { EVAL_NOT_USED_BUNDLES } from './evalNotUsed'
@@ -4030,6 +4032,8 @@ for (const lng of ['vi', 'en', 'ko'] as const) {
   i18n.addResourceBundle(lng, 'translation', CULTURE_QUERY_BUNDLES[lng], true, false)   // màn Thắc mắc / Trả lời điểm văn hóa
   i18n.addResourceBundle(lng, 'translation', CULTURE_VIEW_BUNDLES[lng], true, false)   // màn Xem điểm văn hóa (/other/culture-view)
   i18n.addResourceBundle(lng, 'translation', CULTURE_IMPORT_BUNDLES[lng], true, false)   // màn Nhập điểm văn hóa (/other/culture-import)
+  i18n.addResourceBundle(lng, 'translation', CALIBRATION_BUNDLES[lng], true, false)   // màn Thiết bị hiệu chuẩn (/other/calibration)
+  i18n.addResourceBundle(lng, 'translation', FOREIGN_WORKERS_BUNDLES[lng], true, false)   // màn Người nước ngoài của nhà thầu + cổng nhà thầu
   i18n.addResourceBundle(lng, 'translation', LATE_EARLY_STATS_BUNDLES[lng], true, false)   // màn Thống kê đi muộn / về sớm (/attendance/late-early-stats)
   i18n.addResourceBundle(lng, 'translation', ID_CARD_LOOKUP_BUNDLES[lng], true, false)   // màn Tra cứu nhân viên mới từ CCCD (/org/id-card-lookup)
   i18n.addResourceBundle(lng, 'translation', NAV_COMPACT_BUNDLES[lng], true, false)   // thanh menu gọn có ghim (layout/CompactSidebar.tsx)
@@ -4039,6 +4043,8 @@ for (const lng of ['vi', 'en', 'ko'] as const) {
   i18n.addResourceBundle(lng, 'translation', ERP_REQUEST_SYNC_BUNDLES[lng], true, false)   // màn Đồng bộ đơn lên ERP (/system/erp-sync)
   i18n.addResourceBundle(lng, 'translation', UI_EXTRA_BUNDLES[lng], true, true)   // chữ còn sót tiếng Việt ở en/ko: khóa thiếu, chữ viết cứng, giá trị server (srv.*)
 }
+
+i18n.addResourceBundle('zh', 'translation', FOREIGN_WORKERS_ZH, true, false)   // tiếng Trung: chỉ cổng nhà thầu (/contractor) dùng, không có trong ô chọn ngôn ngữ của nhân viên
 
 export function setLanguage(code: string) {
   i18n.changeLanguage(code)

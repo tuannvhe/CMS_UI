@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Avatar, Button, Checkbox, Collapse, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Tabs, Tag, TimePicker } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { BellOutlined, CarryOutOutlined, DeleteOutlined, EditOutlined, ClockCircleOutlined, MessageOutlined, PlusOutlined, RetweetOutlined, SendOutlined } from '@ant-design/icons'
+import { BellOutlined, CarryOutOutlined, DeleteOutlined, EditOutlined, ClockCircleOutlined, MessageOutlined, PlusOutlined, RetweetOutlined, RobotOutlined, SendOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
@@ -13,6 +13,7 @@ import { SearchBox } from '../../components/SearchBox'
 import { SqlNotReady } from '../../components/SqlNotReady'
 import { StatTiles } from '../../components/StatTiles'
 import { useToast } from '../../hooks/useToast'
+import { BotPanel } from './DeptBotPanel'
 import { GroupsPanel } from './DeptGroupsPanel'
 import { useErrText } from './useDeptErrText'
 import { foldFilter, foldText } from '../../utils/search'
@@ -46,6 +47,7 @@ export default function DeptTasksPage() {
       {c && (
         <Tabs items={[
           { key: 'auto', label: t('dt.msg.tab'), icon: <MessageOutlined />, children: <GroupsPanel key={c.dept} ctx={c} /> },
+          { key: 'bot', label: t('dt.bot.tab'), icon: <RobotOutlined />, children: <BotPanel key={c.dept} ctx={c} /> },
           { key: 'tasks', label: t('dt.taskTab'), icon: <CarryOutOutlined />, children: <TasksCard key={c.dept} ctx={c} /> },
         ]} />
       )}

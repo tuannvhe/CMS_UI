@@ -124,6 +124,8 @@ export const occasionByKey = (k: string | null | undefined, list: Occasion[] = B
 export function greetingOf(o: Occasion, lang: string, t: (k: string, v?: Record<string, unknown>) => string, year: number): { title: string; sub: string } {
   const pick = (x: OccasionText | undefined) => (x ? (lang === 'en' ? x.en : lang === 'ko' ? x.ko : x.vi) || x.vi : '')
   const fill = (s: string) => s.replace('{year}', String(year))
+  // Cổng nhà thầu có tiếng Trung mà màn quản trị không có ô nhập: dịp có sẵn dùng bản dịch, dịp tự thêm dùng tiếng Anh
+  if (lang === 'zh') return o.custom ? { title: fill(o.title?.en || pick(o.title)), sub: fill(o.sub?.en || pick(o.sub)) } : { title: t(`occ.${o.key}.title`, { year }), sub: t(`occ.${o.key}.sub`, { year }) }
   const title = pick(o.title), sub = pick(o.sub)
   if (o.custom) return { title: fill(title), sub: fill(sub) }
   return { title: title ? fill(title) : t(`occ.${o.key}.title`, { year }), sub: sub ? fill(sub) : t(`occ.${o.key}.sub`, { year }) }

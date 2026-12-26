@@ -51,7 +51,7 @@ export function parseTemplate(json: string | null | undefined, w: number, h: num
 }
 
 export function fieldValue(d: Device, f: LabelFieldKey): string {
-  const v = d[f]
+  const v = f === 'deviceCode' ? (d.deviceCode || d.barcodeSystem) : d[f]   // thiết bị chưa có Mã thiết bị thì in mã vạch, giống cột Mã thiết bị ở bảng
   if (v == null || v === '') return ''
   if (f === 'purchaseDate') { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v) }
   return String(v)

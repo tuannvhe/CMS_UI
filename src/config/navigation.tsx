@@ -226,6 +226,8 @@ export const WORKSPACES: Workspace[] = [
     pages: [
       { key: 'deptTasks', path: '/other/dept-tasks', labelKey: 'nav.deptTasks', descKey: 'nav.deptTasksDesc', icon: <CarryOutOutlined />, adminOnly: true },
       { key: 'deviceManage', path: '/other/devices', labelKey: 'nav.deviceManage', descKey: 'nav.deviceManageDesc', icon: <LaptopOutlined />, adminOnly: true },
+      { key: 'calibration', path: '/other/calibration', labelKey: 'nav.calibration', descKey: 'nav.calibrationDesc', icon: <SafetyCertificateOutlined />, adminOnly: true },
+      { key: 'foreignWorkers', path: '/other/foreign-workers', labelKey: 'nav.foreignWorkers', descKey: 'nav.foreignWorkersDesc', icon: <IdcardOutlined />, adminOnly: true },
       { key: 'cultureImport', path: '/other/culture-import', labelKey: 'nav.cultureImport', descKey: 'nav.cultureImportDesc', icon: <UploadOutlined />, adminOnly: true },
       { key: 'cultureMy', path: '/other/culture-my', labelKey: 'nav.cultureMy', descKey: 'nav.cultureMyDesc', icon: <HeartOutlined /> },
       { key: 'cultureQuery', path: '/other/culture-query', labelKey: 'nav.cultureQuery', descKey: 'nav.cultureQueryDesc', icon: <QuestionCircleOutlined /> },

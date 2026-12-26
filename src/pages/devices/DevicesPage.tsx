@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { filterTexts } from '../../components/ColumnFilter'
 import { Alert, Avatar, Button, Checkbox, DatePicker, Form, Image, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Tabs, Tag, Upload } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined, PrinterOutlined, QrcodeOutlined, SettingOutlined, SkinOutlined, UploadOutlined, BarcodeOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownloadOutlined, EditOutlined, ImportOutlined, PlusOutlined, PrinterOutlined, QrcodeOutlined, SettingOutlined, SkinOutlined, UploadOutlined, BarcodeOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../auth/AuthContext'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import dayjs from 'dayjs'
-import { devices, type DeviceImportResult, type Device, type DeviceFilter, type DeviceInput, type DeviceLookups, type LookupItem } from '../../api/devices'
+import { devices, type DeviceImportResult, type Device, type DeviceFilter, type DeviceInput, type DeviceLookups, type LookupItem, type MesItem } from '../../api/devices'
 import { DataTable } from '../../components/DataTable'
 import { PageBanner } from '../../components/PageBanner'
 import { SearchBox } from '../../components/SearchBox'
@@ -40,6 +40,7 @@ export default function DevicesPage() {
   const [f, setF] = useState<DeviceFilter>({ page: 1, pageSize: 5000, q: sp.get('q') ?? undefined })
   const [edit, setEdit] = useState<Device | 'new' | null>(null)
   const [cat, setCat] = useState(false)
+  const [mes, setMes] = useState(false)
   const [studio, setStudio] = useState(false)
   const [xl, setXl] = useState(false)
   const [ps, setPs] = useState(50)
@@ -132,12 +133,14 @@ export default function DevicesPage() {
             <Button icon={<DownloadOutlined />} onClick={() => devices.exportExcel(f).catch((e) => toast.error(errText(e)))}>{t('dev.export')}</Button>
             <Button icon={<QrcodeOutlined />} onClick={() => nav('/devices/info')}>{t('dev.scan.btn')}</Button>
             {canEdit && <Button icon={<UploadOutlined />} onClick={() => setXl(true)}>{t('dev.xl.btn')}</Button>}
+            {canEdit && <Button icon={<ImportOutlined />} onClick={() => setMes(true)}>{t('dev.mes.btn')}</Button>}
             {canEdit && <Button onClick={() => setCat(true)}>{t('dev.catalogs')}</Button>}
           </Space>
         )}
       />
       <DeviceForm item={edit} lookups={lks} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refresh() }} errText={errText} toast={toast} />
       <ExcelImportModal open={xl} onClose={() => setXl(false)} onDone={refresh} errText={errText} toast={toast} />
+      <MesImportModal open={mes} onClose={() => setMes(false)} onDone={refresh} errText={errText} toast={toast} />
       <CatalogModal open={cat} onClose={() => setCat(false)} lookups={lks} onSaved={refresh} errText={errText} toast={toast} />
       <LabelStudio canEdit={canEdit} open={studio} onClose={() => setStudio(false)} rows={printRows} sample={printRows[0] ?? rows[0] ?? null} />
     </div>
@@ -291,6 +294,33 @@ function ExcelImportModal({ open, onClose, onDone, errText, toast }: { open: boo
           </div>
         )}
       </Space>
+    </Modal>
+  )
+}
+
+/** Nạp lại thiết bị từ MES: liệt kê thiết bị có bên MES mà CMS đang thiếu, người dùng tích chọn rồi thêm. Không sửa thiết bị đang có. */
+function MesImportModal({ open, onClose, onDone, errText, toast }: { open: boolean; onClose: () => void; onDone: () => void; errText: (e: unknown) => string; toast: Toast }) {
+  const { t } = useTranslation()
+  const [sel, setSel] = useState<number[]>([])
+  const q = useQuery({ queryKey: ['devices-mes', 'missing'], queryFn: () => devices.importMes(true), enabled: open, retry: false, gcTime: 0, staleTime: 0 })
+  useEffect(() => { if (!open) setSel([]) }, [open])
+  const run = useMutation({
+    mutationFn: () => devices.importMes(false, sel),
+    onSuccess: (r) => { toast.success(t('dev.mes.done', { n: r.newDevices })); onDone(); onClose() }, onError: (e) => toast.error(errText(e)),
+  })
+  const cols: ColumnsType<MesItem> = [
+    { title: t('dev.f.deviceCode'), dataIndex: 'deviceCode', width: 150, render: (_: unknown, r) => <b>{r.deviceCode || r.barcode}</b> },
+    { title: t('dev.f.barcodeSystem'), dataIndex: 'barcode', width: 170, render: (_: unknown, r) => <>{r.barcode}{r.barcodeExists && <div><Tag color="warning">{t('dev.mes.exists')}</Tag></div>}</> },
+    { title: t('dev.name'), dataIndex: 'nameEn', render: (_: unknown, r) => <><b>{r.nameEn || r.nameVn}</b>{r.nameEn && r.nameVn ? <div className="cell-muted">{r.nameVn}</div> : null}</> },
+    { title: t('dev.f.model'), dataIndex: 'model', width: 130 },
+    { title: t('dev.f.statusName'), dataIndex: 'status', width: 130 },
+  ]
+  return (
+    <Modal open={open} onCancel={onClose} width={1000} title={t('dev.mes.title')} destroyOnHidden cancelText={t('dev.cancel')} okText={t('dev.mes.run', { n: sel.length })}
+      okButtonProps={{ disabled: sel.length === 0 }} confirmLoading={run.isPending} onOk={() => run.mutate()}>
+      <Alert type={q.isError ? 'error' : 'info'} showIcon style={{ marginBottom: 12 }} message={q.isError ? errText(q.error) : q.data ? t('dev.mes.found', { n: q.data.newDevices, total: q.data.sourceDevices }) : t('dev.mes.loading')} />
+      <DataTable<MesItem> rowKey="sourceId" size="small" columns={cols} dataSource={q.data?.items ?? []} loading={q.isFetching} sticky={false} scroll={{ y: 420 }}
+        rowSelection={{ selectedRowKeys: sel, onChange: (k) => setSel(k.map(Number)) }} />
     </Modal>
   )
 }

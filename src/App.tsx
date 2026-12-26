@@ -53,6 +53,9 @@ import HrRecipientsPage from './pages/lines/HrRecipientsPage'
 import ExerciseSeasonsPage from './pages/evaluation/ExerciseSeasonsPage'
 import HolidaysPage from './pages/other/HolidaysPage'
 import CultureImportPage from './pages/other/CultureImportPage'
+import CalibrationPage from './pages/other/CalibrationPage'
+import ForeignWorkersPage from './pages/foreignWorkers/ForeignWorkersPage'
+import ContractorPortal from './pages/foreignWorkers/ContractorPortal'
 import CultureViewPage from './pages/other/CultureViewPage'
 import DeptTasksPage from './pages/tasks/DeptTasksPage'
 import CultureMyPage from './pages/other/CultureMyPage'
@@ -303,6 +306,7 @@ const IMPLEMENTED = new Set([
   '/training/scan',
   '/training/manage',
   '/other/devices',
+  '/other/foreign-workers',
   '/exercise/seasons',
   '/lines/hr-recipients',
   '/evaluation/hr',
@@ -338,6 +342,7 @@ export default function App() {
     <ServerDownOverlay />
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/contractor" element={<ContractorPortal />} />{/* cổng nhà thầu: đăng nhập riêng, ngoài khung nhân viên */}
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<HomePage />} />
         {COMMUNITY_UI ? (
@@ -415,6 +420,8 @@ export default function App() {
         <Route path="other/work-special" element={<RequireAdmin><WorkSpecialPage /></RequireAdmin>} />
         <Route path="other/holidays" element={<RequireAdmin><HolidaysPage /></RequireAdmin>} />
         <Route path="other/culture-import" element={<RequireAdmin><CultureImportPage /></RequireAdmin>} />
+        <Route path="other/foreign-workers" element={<RequireAdmin><ForeignWorkersPage /></RequireAdmin>} />
+        <Route path="other/calibration" element={<RequireAdmin><CalibrationPage /></RequireAdmin>} />
         <Route path="other/dept-tasks" element={<RequireAdmin><DeptTasksPage /></RequireAdmin>} />
         <Route path="other/culture-view" element={<RequireAdmin><CultureViewPage /></RequireAdmin>} />
         <Route path="other/culture-my" element={<RequireStaff><CultureMyPage /></RequireStaff>} />

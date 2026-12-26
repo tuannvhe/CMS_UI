@@ -9,6 +9,8 @@ export interface Device {
   basePriceVnd: number | null; basePriceUsd: number | null; createdAt: string; createdBy: string | null; updatedAt: string | null; updatedBy: string | null; photoUrl: string | null; factoryCode: string | null
 }
 export type DeviceInput = Omit<Device, 'id' | 'sourceId' | 'locationName' | 'storeName' | 'statusName' | 'picturesSrc' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'photoUrl'>
+export interface MesItem { sourceId: number; barcode: string; deviceCode: string | null; nameEn: string | null; nameVn: string | null; model: string | null; status: string | null; barcodeExists: boolean }
+export interface MesImportResult { dryRun: boolean; sourceDevices: number; newDevices: number; items: MesItem[] }
 export interface DeviceFilter { q?: string; location?: string; store?: string; status?: string; used?: boolean; factory?: string; page: number; pageSize: number; ids?: string }
 export interface DeviceImportResult { dryRun: boolean; rows: number; created: number; updated: number; skipped: number; newLocations: number; newStores: number; newStatuses: number; issues: { row: number; code: string; detail: string | null }[] }
 export interface LookupItem { code: string; name: string | null; devices: number }
@@ -25,7 +27,7 @@ export const devices = {
   update: (id: number, b: DeviceInput) => api.put(`${base}/${id}`, b).then(() => undefined),
   removeMany: (ids: number[]) => api.post<{ deleted: number }>(`${base}/bulk-delete`, { ids }).then((r) => r.data.deleted),
   remove: (id: number) => api.delete(`${base}/${id}`).then(() => undefined),
-  importSmartFactory: (dryRun: boolean) => api.post<{ dryRun: boolean; sourceDevices: number; newDevices: number; skippedDevices: number; newLocations: number; newStores: number; newStatuses: number }>(`${base}/import-smartfactory`, null, { params: { dryRun }, timeout: 300000 }).then((r) => r.data),
+  importMes: (dryRun: boolean, ids?: number[]) => api.post<MesImportResult>(`${base}/import-smartfactory`, { ids: ids ?? null }, { params: { dryRun }, timeout: 300000 }).then((r) => r.data),
   importExcel: (file: File, dryRun: boolean, updateExisting: boolean) => { const fd = new FormData(); fd.append('file', file); return api.post<DeviceImportResult>(`${base}/import-excel`, fd, { params: { dryRun, updateExisting }, timeout: 300000 }).then((r) => r.data) },
   importTemplate: async () => {
     const res = await api.get<Blob>(`${base}/import-excel/template`, { responseType: 'blob' })

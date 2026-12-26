@@ -1,4 +1,4 @@
-/** Cờ quốc gia vẽ bằng SVG (emoji cờ không hiển thị trên Windows). code = mã ngôn ngữ: vi | en | ko. */
+/** Cờ quốc gia vẽ bằng SVG (emoji cờ không hiển thị trên Windows). code = mã ngôn ngữ: vi | en | ko | zh. */
 export function Flag({ code, width = 24 }: { code: string; width?: number }) {
   const h = Math.round((width * 2) / 3)
   const common = { width, height: h, 'aria-hidden': true, style: { borderRadius: 3, boxShadow: '0 0 0 1px rgba(16,24,40,.12)', flex: 'none', display: 'block' } as const }
@@ -11,6 +11,24 @@ export function Flag({ code, width = 24 }: { code: string; width?: number }) {
       return `${(18 + r * Math.cos(a)).toFixed(2)},${(12.4 + r * Math.sin(a)).toFixed(2)}`
     }).join(' ')
     return <svg viewBox="0 0 36 24" {...common}><rect width="36" height="24" fill="#DA251D" /><polygon points={pts} fill="#FFFF00" /></svg>
+  }
+
+  if (code === 'zh') {
+    // Một sao lớn và bốn sao nhỏ hướng về sao lớn
+    const star = (cx: number, cy: number, r: number, turn: number) => Array.from({ length: 10 }, (_, i) => {
+      const d = i % 2 === 0 ? r : r * 0.382
+      const a = (turn + i * 36) * (Math.PI / 180)
+      return `${(cx + d * Math.cos(a)).toFixed(2)},${(cy + d * Math.sin(a)).toFixed(2)}`
+    }).join(' ')
+    return (
+      <svg viewBox="0 0 36 24" {...common}>
+        <rect width="36" height="24" fill="#EE1C25" />
+        <g fill="#FFFF00">
+          <polygon points={star(6, 6, 3.6, -90)} />
+          {[[12, 2.4], [14.4, 4.8], [14.4, 8.4], [12, 10.8]].map(([x, y]) => <polygon key={y} points={star(x, y, 1.2, Math.atan2(6 - y, 6 - x) * (180 / Math.PI))} />)}
+        </g>
+      </svg>
+    )
   }
 
   if (code === 'en') {
