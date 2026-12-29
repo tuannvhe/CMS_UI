@@ -3,7 +3,6 @@ import type { RowIssue } from './closedAttendance'
 
 export interface PayslipItem { key: string; group: string; kind: 'money' | 'number' | 'text'; raw: string; amount: number | null }
 export interface Payslip { period: string; employeeId: string; fullName: string; department: string; title: string; items: PayslipItem[]; importedAt: string | null }
-export interface ProvisionalSlip { period: string; slip: Payslip | null; reason: string | null }
 export interface PayslipPeriod { period: string; rows: number; lastImported: string | null }
 export interface PayslipPeriodPreview { period: string; rows: number; new: number; updated: number; totalNetPay: number }
 export interface PayslipSample { excelRow: number; employeeId: string; fullName: string; department: string; period: string; netPay: number | null }
@@ -41,7 +40,6 @@ export const payslipPin = {
 
 export const payslip = {
   periods: () => api.get<PayslipPeriod[]>('/payslip/periods').then((r) => r.data),
-  provisional: () => api.get<ProvisionalSlip[]>('/payslip/provisional', { timeout: 180000, headers: pinHeaders() }).then((r) => r.data),
   explain: (period: string) => api.get<{ lines: PayslipExplainLine[] }>('/payslip/explain', { params: { period }, headers: pinHeaders() }).then((r) => r.data.lines),
   mine: (period: string) => api.get<Payslip>('/payslip', { params: { period }, headers: pinHeaders() }).then((r) => r.data),
   pinState: () => api.get<PayslipPinState>('/payslip/pin').then((r) => r.data),

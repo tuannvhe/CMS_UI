@@ -32,6 +32,10 @@ export function usePickedRead(api: FwApi, kind: FwFileKind, file: File | null) {
 export interface AiField { from: string; label: string; get: () => string | null | undefined; set: (v: string) => void; show?: (v: string) => string; auto?: boolean; soft?: () => boolean }
 const plain = (v?: string | null) => (v ?? '').toUpperCase().replace(/[\s.,-]/g, '')
 
+/** Ô nào đã có giá trị mà AI đọc trên ảnh ra khác. */
+export const aiDiffs = (read: FwRead | undefined, fields: AiField[]) =>
+  read?.state !== 'done' ? [] : fields.filter((f) => f.get() && read.fields[f.from] && plain(f.get()) !== plain(read.fields[f.from]))
+
 /**
  * Điền sẵn những ô còn trống bằng kết quả AI đọc, và chỉ ra ô nào đang KHÁC với giấy tờ (cả khi nhân sự đối chiếu) để bấm "Dùng".
  * Không bao giờ tự đè lên chỗ người dùng đã gõ. AI tắt hoặc chưa cài thì không hiện gì.
@@ -55,7 +59,7 @@ export function AiFill({ read, fields }: { read?: FwRead; fields: AiField[] }) {
   const same = got.filter((f) => !differ.includes(f))
   const missed = fields.filter((f) => !read.fields[f.from])
   const names = (l: AiField[]) => ({ list: l.map((f) => f.label).join(', ') })
-  const unsure = got.filter((f) => read.unsure?.includes(f.from))
+  const unsure = fields.filter((f) => read.unsure?.includes(f.from))
   return (
     <div className={`fw-ai${differ.length ? ' differ' : ''}`} role="status">
       <RobotOutlined />

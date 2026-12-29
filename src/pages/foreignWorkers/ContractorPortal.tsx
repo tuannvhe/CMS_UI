@@ -29,7 +29,7 @@ import { AddPeopleModal } from './AddPeopleModal'
 import { EntryModal } from './EntryModal'
 import { GroupFlightModal } from './GroupFlightModal'
 import { ResidenceTab, residenceTodo } from './ResidenceTab'
-import { DueText, errorText, fmt, isComing, isInside, needsAction, NextAction, nextOf, StageTag } from './fwShared'
+import { DueText, errorText, fmt, isComing, isInside, needsAction, NextAction, nextOf, StageTag, TripTag } from './fwShared'
 
 const LANGS = [{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }, { value: 'vi', label: 'Tiếng Việt' }, { value: 'ko', label: '한국어' }]
 const LOCALE = { zh: zhCN, en: enUS, vi: viVN, ko: koKR }
@@ -140,7 +140,7 @@ function Portal({ name, lang, onExpired }: { name: string; lang: ReactNode; onEx
   const rows = all.filter((e) => VIEW[view](e) && (!q || foldText(`${e.fullName} ${e.passportNo}`).includes(q))).sort((a, b) => rank(a) - rank(b))
   const arriveOf = (e: FwEntry) => e.entryDate ?? e.flightDate ?? e.planDate
   // Tên là nút để mở hồ sơ được bằng bàn phím; chuột thì bấm đâu trên dòng cũng mở
-  const nameCol: ColumnType<FwEntry> = { title: t('fw.name'), dataIndex: 'fullName', width: 158, sorter: (a, b) => a.fullName.localeCompare(b.fullName), render: (v: string, e) => <button type="button" className="fwp-name"><b>{v}</b><span className="cell-muted">{e.passportNo}</span></button> }
+  const nameCol: ColumnType<FwEntry> = { title: t('fw.name'), dataIndex: 'fullName', width: 158, sorter: (a, b) => a.fullName.localeCompare(b.fullName), render: (v: string, e) => <button type="button" className="fwp-name"><b>{v}<TripTag entry={e} /></b><span className="cell-muted">{e.passportNo}</span></button> }
   const nextCol: ColumnType<FwEntry> = {
     title: t('fw.nextCol'), dataIndex: 'stage', width: 230,
     render: (_: unknown, e) => (
@@ -234,7 +234,7 @@ function Portal({ name, lang, onExpired }: { name: string; lang: ReactNode; onEx
       <footer className="fwp-foot">{FOOT}</footer>
       <AddPeopleModal api={fwPortal} open={adding} canRead={!!list.data?.canRead} canAi={!!list.data?.canAi} onClose={() => setAdding(false)} onDone={() => void qc.invalidateQueries({ queryKey: ['fw', 'contractor'] })} />
       <GroupFlightModal api={fwPortal} people={chosen} open={flying} onClose={() => setFlying(false)} onDone={() => { setPicked([]); void qc.invalidateQueries({ queryKey: ['fw', 'contractor'] }) }} />
-      <EntryModal api={fwPortal} id={openId} isHr={false} residenceDays={list.data?.residenceDays ?? 3} extendMonths={list.data?.extendMonths ?? 1} startAt={tab === 'residence' ? 'residence' : undefined} onClose={() => setOpenId(null)} />
+      <EntryModal onGo={setOpenId} api={fwPortal} id={openId} isHr={false} residenceDays={list.data?.residenceDays ?? 3} extendMonths={list.data?.extendMonths ?? 1} startAt={tab === 'residence' ? 'residence' : undefined} onClose={() => setOpenId(null)} />
       <PasswordModal open={pwd} onClose={() => setPwd(false)} />
     </div>
   )

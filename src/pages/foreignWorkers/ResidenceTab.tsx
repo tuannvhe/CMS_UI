@@ -10,7 +10,7 @@ import { SearchBox } from '../../components/SearchBox'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { useToast } from '../../hooks/useToast'
 import { foldText } from '../../utils/search'
-import { DATE, day, DueText, errorText, fmt, isInside } from './fwShared'
+import { DATE, day, DueText, errorText, fmt, isInside, TripTag } from './fwShared'
 
 type View = 'all' | 'missing' | 'wait' | 'soon' | 'ok'
 const expiring = (e: FwEntry) => e.alerts.includes('res_over') || e.alerts.includes('res_soon')
@@ -58,7 +58,7 @@ export function ResidenceTab({ api, rows, isHr, loading, residenceDays, onOpen }
       {isInside(e) && e.resConfirmedAt && expiring(e) && <Button type={isHr ? 'default' : 'primary'} icon={<FieldTimeOutlined />} onClick={() => onOpen(e.id)}>{t('fw.res.extend')}</Button>}
     </div>
   )
-  const nameCol: ColumnType<FwEntry> = { title: t('fw.name'), dataIndex: 'fullName', width: 155, sorter: (a, b) => a.fullName.localeCompare(b.fullName), render: (v: string, e) => <button type="button" className="fwp-name"><b>{v}</b><span className="cell-muted">{e.passportNo}</span></button> }
+  const nameCol: ColumnType<FwEntry> = { title: t('fw.name'), dataIndex: 'fullName', width: 155, sorter: (a, b) => a.fullName.localeCompare(b.fullName), render: (v: string, e) => <button type="button" className="fwp-name"><b>{v}<TripTag entry={e} /></b><span className="cell-muted">{e.passportNo}</span></button> }
   const columns: ColumnsType<FwEntry> = mobile ? [
     { ...nameCol, width: '40%' },
     { title: t('fw.residence'), key: 'res', render: (_: unknown, e) => <div className="fw-stack">{state(e)}{e.resAddress && <span>{e.resAddress}</span>}{until(e)}{act(e)}</div> },

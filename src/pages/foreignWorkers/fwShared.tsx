@@ -16,12 +16,20 @@ export const iso = (v?: Dayjs | null) => v?.format('YYYY-MM-DD') ?? null
 
 const STAGE_COLOR: Record<FwStage, string> = { request: 'default', letter: 'blue', flight: 'geekblue', review: 'orange', active: 'green', out: 'default', cancelled: 'default' }
 export const isComing = (e: FwEntry) => ['request', 'letter', 'flight'].includes(e.stage)
+/** Đã về nước, visa còn hạn và chưa có lượt nào mới hơn: mở được lượt nhập cảnh lại. */
+export const canReenter = (e: FwEntry) => e.stage === 'out' && e.latest && !!e.visaTo && !dayjs(e.visaTo).isBefore(dayjs(), 'day')
 export const isInside = (e: FwEntry) => ['review', 'active'].includes(e.stage)
 
 export function StageTag({ entry: { stage, returnNote } }: { entry: FwEntry }) {
   const { t } = useTranslation()
   if (stage === 'review' && returnNote) return <Tag color="red" style={{ marginInlineEnd: 0 }}>{t('fw.log.return')}</Tag>
   return <Tag color={STAGE_COLOR[stage]} style={{ marginInlineEnd: 0, ...(stage === 'active' ? { color: 'var(--fw-ok)', background: 'var(--fw-ok-bg)' } : {}) }}>{t(`fw.stage.${stage}`)}</Tag>
+}
+
+/** Lần vào thứ mấy, chỉ hiện từ lần 2. */
+export function TripTag({ entry }: { entry: FwEntry }) {
+  const { t } = useTranslation()
+  return entry.trip > 1 ? <Tag color="blue" style={{ marginInline: '6px 0' }}>{t('fw.trip', { n: entry.trip })}</Tag> : null
 }
 
 export type FwStep = 'info' | 'letter' | 'flight' | 'arrival' | 'residence' | 'leave'

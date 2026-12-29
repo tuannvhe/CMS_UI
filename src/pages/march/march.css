@@ -1,0 +1,29 @@
+/* Hành quân: phần riêng của form và màn quản lý; các nút chấm điểm, thanh bước dùng lại kiểu .fv-* của bình chọn món ăn. */
+.mc-intro { max-width: 980px; margin: 0 auto 16px; padding: 14px 18px; border-radius: 14px; background: var(--c-tint); white-space: pre-line; line-height: 1.6; }
+.mc-who { display: flex; flex-wrap: wrap; gap: 6px 22px; max-width: 980px; margin: 0 auto 16px; font-size: 14px; }
+.mc-who span { color: var(--c-muted); margin-right: 6px; }
+.mc .fv-steps { grid-template-columns: repeat(var(--mc-n, 3), minmax(0, 1fr)); }
+.mc .fv-choice { display: grid; gap: 8px; }
+.mc .fv-choice .fv-opt { text-align: left; padding: 10px 14px; }
+.mc .fv-choice input { margin-top: 0; min-height: 46px; }
+.mc-ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: var(--c-muted); }
+.mc-answer { margin: 0; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+.mc-list { display: grid; gap: 12px; }
+.mc-trip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--c-border); background: var(--c-surface); }
+.mc-trip > div:first-child { flex: 1; min-width: 220px; }
+.mc-trip b { font-size: 16px; }
+.mc-trip p { margin: 4px 0 0; color: var(--c-muted); }
+.mc-q { padding: 12px 0; border-top: 1px solid var(--c-border); }
+.mc-q:first-child { border-top: 0; }
+.mc-q-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.mc-q-row > .ant-input { flex: 1; min-width: 260px; }
+.mc-sec { margin: 18px 0 4px; font-size: 15px; font-weight: 700; color: var(--c-primary); }
+.mc-bar { display: grid; grid-template-columns: minmax(90px, 260px) minmax(80px, 1fr) 40px; gap: 10px; align-items: center; margin-top: 6px; font-size: 13.5px; }
+.mc-bar .ant-progress { margin: 0; }
+.mc-text { padding: 8px 0; border-bottom: 1px dashed var(--c-border); overflow-wrap: anywhere; }
+.mc-avg { font-size: 20px; font-weight: 800; }
+@media (max-width: 600px) { .mc-once { padding-right: 64px; } }
+/* Người đã đi đợt trước, đang được thêm lại */
+.ant-table-wrapper .mc-warn-row > td.ant-table-cell { background: #FFF3D6 !important; }
+[data-theme='dark'] .ant-table-wrapper .mc-warn-row > td.ant-table-cell { background: #3A2C10 !important; }
+.mc-bad { color: #dc2626; font-size: 13px; }

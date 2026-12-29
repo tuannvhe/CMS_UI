@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Alert, Avatar, Button, Form, Input, Segmented, Select, Switch, Tabs } from 'antd'
+import { Alert, Avatar, Button, DatePicker, Form, Input, Popconfirm, Segmented, Select, Space, Switch, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { BellOutlined, DeleteOutlined, FileExcelOutlined, FilePdfOutlined, IdcardOutlined, PictureOutlined, PlusOutlined, RocketOutlined, TeamOutlined } from '@ant-design/icons'
+import { BellOutlined, DeleteOutlined, FileExcelOutlined, FilePdfOutlined, IdcardOutlined, PictureOutlined, PlusOutlined, RocketOutlined, TeamOutlined, UndoOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import dayjs from 'dayjs'
-import { fwHr, type FwAlert, type FwContractor, type FwContractorInput, type FwEntry } from '../../api/foreignWorkers'
+import dayjs, { type Dayjs } from 'dayjs'
+import { fwHr, type FwAlert, type FwContractor, type FwContractorInput, type FwDeleted, type FwEntry } from '../../api/foreignWorkers'
+import { useAuth } from '../../auth/AuthContext'
 import { AppModal } from '../../components/AppModal'
 import { DataTable, MiniTable } from '../../components/DataTable'
 import { PageBanner } from '../../components/PageBanner'
@@ -17,7 +18,7 @@ import { AddPeopleModal } from './AddPeopleModal'
 import { EntryModal } from './EntryModal'
 import { GroupFlightModal } from './GroupFlightModal'
 import { ResidenceTab, residenceTodo } from './ResidenceTab'
-import { DropBox, DueText, errorText, fmt, isComing, isInside, needsAction, NextAction } from './fwShared'
+import { DATE, DropBox, DueText, errorText, fmt, isComing, isInside, needsAction, NextAction, TripTag } from './fwShared'
 
 type View = 'all' | 'coming' | 'inside' | 'out' | 'todo' | 'letter' | 'review' | 'res' | 'visa'
 const VIEW: Record<View, (e: FwEntry) => boolean> = {
@@ -25,6 +26,9 @@ const VIEW: Record<View, (e: FwEntry) => boolean> = {
   letter: (e) => e.alerts.includes('letter_wait'), review: (e) => e.stage === 'review' && !e.returnNote,
   res: (e) => ['res_due', 'res_late', 'res_wait', 'res_over', 'res_soon'].some((a) => e.alerts.includes(a as FwAlert)), visa: (e) => e.alerts.includes('visa_over') || e.alerts.includes('visa_soon'),
 }
+// Ngày dùng để lọc, đúng ngày đang hiện ở cột cùng tên. Người đã về không còn hạn được ở
+const DATE_OF = { entry: (e: FwEntry) => e.entryDate ?? e.flightDate ?? e.planDate, exit: (e: FwEntry) => e.planExitDate, due: (e: FwEntry) => (e.stage === 'out' ? null : e.dueDate) }
+type DateKind = keyof typeof DATE_OF
 const TILES: { key: View; color: string }[] = [{ key: 'todo', color: '#B54708' }, { key: 'letter', color: '#175CD3' }, { key: 'review', color: '#B54708' }, { key: 'res', color: '#854A0E' }, { key: 'visa', color: '#D92D20' }]
 
 /** Màn nhân sự: người nước ngoài của mọi nhà thầu, từ lúc khai tới lúc xuất cảnh. */
@@ -32,15 +36,18 @@ export default function ForeignWorkersPage() {
   const { t } = useTranslation()
   const toast = useToast()
   const qc = useQueryClient()
+  const { user } = useAuth()
   const [params, setParams] = useSearchParams()   // ?id= từ chuông thông báo mở thẳng hồ sơ
   const openId = Number(params.get('id')) || null
   const setOpen = (id: number | null) => setParams(id ? { id: String(id) } : {}, { replace: true })
   const [tab, setTab] = useState<'people' | 'residence'>('people')
   const [view, setView] = useState<View>('all')
   const [contractor, setContractor] = useState<number>()
+  const [dateKind, setDateKind] = useState<DateKind>('entry')
+  const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null)
   const [search, setSearch] = useState('')
-  const [picked, setPicked] = useState<number[]>([])
-  const [modal, setModal] = useState<'add' | 'letter' | 'flight' | 'contractors' | 'recipients' | null>(null)
+  const [ticked, setPicked] = useState<number[]>([])
+  const [modal, setModal] = useState<'add' | 'letter' | 'flight' | 'contractors' | 'recipients' | 'deleted' | null>(null)
   const [saving, setSaving] = useState(false)
 
   const list = useQuery({ queryKey: ['fw', 'hr', 'list'], queryFn: fwHr.list })
@@ -48,17 +55,20 @@ export default function ForeignWorkersPage() {
   const all = useMemo(() => list.data?.rows ?? [], [list.data])
   const rows = useMemo(() => {
     const q = foldText(search.trim())
-    return all.filter((e) => VIEW[view](e) && (!contractor || e.contractorId === contractor) && (!q || foldText(`${e.fullName} ${e.passportNo} ${e.resAddress ?? ''}`).includes(q)))
-  }, [all, view, contractor, search])
+    const [from, to] = [range?.[0]?.format('YYYY-MM-DD'), range?.[1]?.format('YYYY-MM-DD')]
+    const inRange = (e: FwEntry) => { if (!from && !to) return true; const d = DATE_OF[dateKind](e)?.slice(0, 10); return !!d && (!from || d >= from) && (!to || d <= to) }
+    return all.filter((e) => VIEW[view](e) && inRange(e) && (!contractor || e.contractorId === contractor) && (!q || foldText(`${e.fullName} ${e.passportNo} ${e.resAddress ?? ''}`).includes(q)))
+  }, [all, view, contractor, search, dateKind, range])
   const refresh = () => void qc.invalidateQueries({ queryKey: ['fw', 'hr'] })
   const count = (f: (e: FwEntry) => boolean) => all.filter(f).length
-  const chosen = all.filter((e) => picked.includes(e.id))
+  const chosen = all.filter((e) => ticked.includes(e.id))   // người vừa bị xoá thì tự bỏ khỏi phần đang chọn
+  const picked = chosen.map((e) => e.id)
   const lettersOk = chosen.length > 0 && chosen.every((e) => e.visaKind === 'DN1' && e.isOpen)
   const get = async (f: () => Promise<unknown>) => { setSaving(true); try { await f() } catch { toast.error(t('fw.err.generic')) } finally { setSaving(false) } }
 
   // Vừa màn hình 1366 không phải kéo ngang; chi tiết còn lại nằm trong hồ sơ và file Excel
   const columns: ColumnsType<FwEntry> = [
-    { title: t('fw.name'), dataIndex: 'fullName', width: 140, sorter: (a, b) => a.fullName.localeCompare(b.fullName), render: (v: string, e) => <div><b>{v}</b><div className="cell-muted">{e.passportNo}</div></div> },
+    { title: t('fw.name'), dataIndex: 'fullName', width: 140, sorter: (a, b) => a.fullName.localeCompare(b.fullName), render: (v: string, e) => <div><b>{v}</b><TripTag entry={e} /><div className="cell-muted">{e.passportNo}</div></div> },
     { title: t('fw.dob'), dataIndex: 'dob', width: 100, sorter: (a, b) => a.dob.localeCompare(b.dob), render: (v: string) => fmt(v) },
     { title: t('fw.contractor'), dataIndex: 'contractorName', width: 125, render: (v: string, e) => <div>{v}<div className="cell-muted">{e.visaType ?? (e.visaKind === 'EVISA' ? 'E-Visa' : e.visaKind === 'OTHER' ? t('fw.kind.OTHER') : e.visaKind)}</div></div> },
     { title: t('fw.nextCol'), dataIndex: 'stage', width: 200, sorter: (a, b) => Number(needsAction(b, true)) - Number(needsAction(a, true)), render: (_: unknown, e) => <div className="fw-stack"><NextAction entry={e} isHr /><span className="cell-muted">{t(e.stage === 'review' && e.returnNote ? 'fw.log.return' : `fw.stage.${e.stage}`)}</span></div> },
@@ -73,6 +83,7 @@ export default function ForeignWorkersPage() {
     <div>
       <PageBanner avatar={<Avatar size={64} icon={<IdcardOutlined />} />} title={t('fw.title')} subtitle={t('fw.sub')} extra={(
         <div className="fw-act">
+          {user?.isAdmin && <Button icon={<UndoOutlined />} onClick={() => setModal('deleted')}>{t('fw.del.list')}</Button>}
           <Button icon={<TeamOutlined />} onClick={() => setModal('contractors')}>{t('fw.contractors')}</Button>
           <Button icon={<BellOutlined />} onClick={() => setModal('recipients')}>{t('fw.recipients')}</Button>
         </div>
@@ -100,6 +111,10 @@ export default function ForeignWorkersPage() {
               <Segmented<View> value={view} onChange={setView} options={(['all', 'coming', 'inside', 'out'] as const).map((v) => ({ value: v, label: `${t(`fw.filter.${v}`)} (${count(VIEW[v])})` }))} />
               <SearchBox allowClear style={{ width: 190 }} placeholder={t('fw.search')} onSearch={setSearch} />
               <Select allowClear style={{ width: 140 }} placeholder={t('fw.contractor')} aria-label={t('fw.contractor')} value={contractor} onChange={setContractor} options={(contractors.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+              <Space.Compact>
+                <Select<DateKind> style={{ width: 160 }} aria-label={t('fw.dateBy')} value={dateKind} onChange={setDateKind} options={[{ value: 'entry', label: t('fw.arrive') }, { value: 'exit', label: t('fw.planExit') }, { value: 'due', label: t('fw.due') }]} />
+                <DatePicker.RangePicker style={{ width: 250 }} format={DATE} allowEmpty={[true, true]} value={range} onChange={setRange} placeholder={[t('fw.dateFrom'), t('fw.dateTo')]} />
+              </Space.Compact>
               <Button icon={<FileExcelOutlined />} loading={saving} disabled={rows.length === 0} onClick={() => get(() => fwHr.exportExcel(picked.length ? picked : rows.map((e) => e.id)))}>{t('fw.excel')}</Button>
               <Button type="primary" icon={<PlusOutlined />} disabled={!list.data} onClick={() => setModal('add')}>{t('fw.add')}</Button>
             </div>
@@ -119,9 +134,33 @@ export default function ForeignWorkersPage() {
       <LetterModal people={chosen} open={modal === 'letter'} onClose={() => setModal(null)} onDone={() => { setPicked([]); refresh() }} />
       <GroupFlightModal api={fwHr} people={chosen} open={modal === 'flight'} onClose={() => setModal(null)} onDone={() => { setPicked([]); refresh() }} />
       <ContractorsModal open={modal === 'contractors'} rows={contractors.data ?? []} onClose={() => setModal(null)} onChanged={refresh} />
+      <DeletedModal open={modal === 'deleted'} onClose={() => setModal(null)} onDone={refresh} />
       <RecipientsModal open={modal === 'recipients'} onClose={() => setModal(null)} />
-      <EntryModal api={fwHr} id={openId} isHr residenceDays={list.data?.residenceDays ?? 3} extendMonths={list.data?.extendMonths ?? 1} startAt={tab === 'residence' ? 'residence' : undefined} onClose={() => setOpen(null)} />
+      <EntryModal onGo={setOpen} api={fwHr} id={openId} isHr residenceDays={list.data?.residenceDays ?? 3} extendMonths={list.data?.extendMonths ?? 1} startAt={tab === 'residence' ? 'residence' : undefined} onClose={() => setOpen(null)} />
     </div>
+  )
+}
+
+/** Chỉ quản trị thấy: hồ sơ nhân sự hoặc nhà thầu đã xoá, đưa về đúng bước lúc xoá. */
+function DeletedModal({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [busy, setBusy] = useState<number | null>(null)
+  const q = useQuery({ queryKey: ['fw', 'hr', 'deleted'], queryFn: fwHr.deleted, enabled: open, staleTime: 0 })
+  const restore = async (id: number) => {
+    setBusy(id)
+    try { await fwHr.restore(id); toast.success(t('fw.del.restored')); onDone() } catch (x) { toast.error(errorText(t, x)); void q.refetch() } finally { setBusy(null) }
+  }
+  return (
+    <AppModal open={open} onClose={onClose} size="lg" icon={<UndoOutlined />} title={t('fw.del.list')}>
+      {q.isError && <Alert type="error" showIcon style={{ marginBottom: 12 }} title={errorText(t, q.error)} />}
+      <MiniTable<FwDeleted> rowKey="id" loading={q.isLoading} dataSource={q.data ?? []} pagination={{ pageSize: 10, hideOnSinglePage: true }} scroll={{ x: 640 }} locale={{ emptyText: t('fw.del.none') }} columns={[
+        { title: t('fw.name'), dataIndex: 'fullName', render: (v: string, e) => <div><b>{v}</b><div className="cell-muted">{e.passportNo}</div></div> },
+        { title: t('fw.contractor'), dataIndex: 'contractorName', render: (v: string, e) => <div>{v}<div className="cell-muted">{t(`fw.stage.${e.stage}`)}</div></div> },
+        { title: t('fw.del.by'), dataIndex: 'deletedBy', render: (v: string, e) => <div>{v.replace(/^ctr:/, '')}<div className="cell-muted">{dayjs(e.deletedAt).format('DD/MM/YYYY HH:mm')}</div></div> },
+        { key: 'act', width: 130, render: (_: unknown, e) => <Popconfirm title={t('fw.del.ask')} okText={t('fw.yes')} cancelText={t('fw.close')} onConfirm={() => restore(e.id)}><Button size="small" icon={<UndoOutlined />} loading={busy === e.id}>{t('fw.del.restore')}</Button></Popconfirm> },
+      ]} />
+    </AppModal>
   )
 }
 

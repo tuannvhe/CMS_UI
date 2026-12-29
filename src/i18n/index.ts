@@ -27,6 +27,7 @@ import { DEPT_TASKS_BUNDLES } from './deptTasks'
 import { OJT_BOOK_BUNDLES } from './ojtBook'
 import { OJT_OP_RULES_BUNDLES } from './ojtOpRules'
 import { TRAINING_BUNDLES } from './training'
+import { MARCH_BUNDLES } from './march'
 import { ONBOARDING_BUNDLES } from './onboarding'
 import { DEVICES_BUNDLES } from './devices'
 import { REC_GRID_BUNDLES } from './recGrid'
@@ -177,6 +178,7 @@ const vi = {
       ojt_assigned: 'OJT: phân mentor (báo người duyệt, mentor và nhân viên mới)',
       ojt_mentorPending: 'OJT: nhắc hằng ngày trưởng bộ phận còn nhân viên mới chờ phân mentor (thêm người nhận ngoài bộ phận ở nút Người nhận, chọn Gửi cả hai)',
       ojt_reminder: 'OJT: nhắc 16:00 nếu hôm nay chưa viết nhật ký',
+      march_survey: 'Đánh giá sau hành quân: mở form cho người đã đi + nhắc người chưa gửi',
       foodvote_open: 'Bình chọn món ăn hằng tháng: mùng 1 mở form + nhắc hạn chót cho người chưa vote',
       kpi_flow: 'KPI phòng ban: giao phiếu, nộp, duyệt / từ chối, khoá / mở lại kỳ (báo người nhập và người duyệt)',
       feed_flagged: 'Diễn đàn: nội dung chứa từ ngữ kiểm soát đã tự ẩn (báo nhân sự)',
@@ -977,7 +979,7 @@ const vi = {
       changeTitle: 'Đổi mã PIN', changed: 'Đã đổi mã PIN.', step: { old: 'Nhập mã PIN hiện tại', new: 'Nhập mã PIN mới (4 số)', confirm: 'Nhập lại mã PIN mới' },
       admin: { none: 'Người này chưa đặt mã PIN phiếu lương, không cần đặt lại.', reset: 'Đặt lại mã PIN phiếu lương', confirm: 'Đặt lại mã PIN của {{emp}}? Nhân viên sẽ phải đặt mã mới.', done: 'Đã đặt lại mã PIN của {{emp}}.' },
     },
-    provLoading: 'Đang tính lương tạm tháng này…', provTag: 'tạm tính', provNote: 'LƯƠNG TẠM TÍNH: tính từ chốt công (hệ thống tự tổng hợp khi HR chưa chốt) và công thức lương hiện hành. Lương hợp đồng suy ra từ phiếu lương gần nhất của bạn; phụ cấp cố định hoặc khoản HR nhập riêng có thể chưa được tính. Số liệu còn đổi theo chấm công từng ngày và theo chốt công của HR, không phải phiếu lương chính thức.', provMissing: 'Chưa thể tạm tính lương kỳ này', provReason: { no_profile: 'Chưa có hồ sơ lương và cũng không có phiếu lương gần đây đủ công của bạn để suy ra lương hợp đồng nên chưa tính tạm được. Phiếu lương chính thức sẽ có khi HR nhập.', temp: 'Nhân viên thời vụ chưa áp dụng tạm tính lương.', calc_error: 'Chưa đủ dữ liệu để tính. Phiếu lương chính thức sẽ có khi HR nhập.' }, how: {
+    officialOnly: 'Phiếu lương chỉ hiện sau khi nhân sự (HR) đăng phiếu của kỳ đó. Khi có phiếu, bạn sẽ nhận được thông báo ở chuông. Hệ thống không còn hiện lương tạm tính.', how: {
       title: 'Cách tính phiếu lương', show: 'Xem cách tính', hide: 'Ẩn cách tính', note: 'Giải thích bằng chính các số trên phiếu của bạn và các mức đang áp dụng cho kỳ này.', unit: { hours: 'giờ', days: 'ngày' },
       t: { hours: 'Giờ hưởng lương', base: 'Lương cơ bản', allow: 'Phụ cấp sinh hoạt, đi lại', rate: 'Lương giờ', night: 'Phụ cấp ca đêm', overtime: 'Tiền tăng ca', hungyen: 'Hỗ trợ Hưng Yên', hungyenGeneric: 'Hỗ trợ Hưng Yên', female: 'Trợ cấp phụ nữ', other: 'Phụ cấp khác', insurance: 'Bảo hiểm (BHXH, BHYT, BHTN)', union: 'Đoàn phí công đoàn', tax: 'Thuế TNCN', deduction: 'Tổng khoản trừ', net: 'Thực nhận', },
       ot: { 1: 'Ngày thường trước 22h', 2: 'Ngày thường sau 22h', 3: 'Đêm ngày thường', 4: 'Chủ nhật ca ngày', 5: 'Đêm Chủ nhật', 6: 'Ngày lễ ca ngày (phần cộng thêm)', 7: 'Đêm lễ (phần cộng thêm)' },
@@ -1493,6 +1495,7 @@ const en: typeof vi = {
       ojt_assigned: 'OJT: mentor assignment (to approver, mentor and new hire)',
       ojt_mentorPending: 'OJT: daily reminder to department heads with new employees waiting for a mentor (add outside recipients with Recipients, mode Send to both)',
       ojt_reminder: 'OJT: 16:00 reminder if today’s diary is not written',
+      march_survey: 'March feedback: form opened for people who went + reminder for those who have not sent it',
       foodvote_open: 'Monthly menu vote: opened on the 1st + deadline reminder for people who have not voted',
       kpi_flow: 'Department KPI: sheet assigned, submitted, approved / rejected, period locked / reopened (to owners and approvers)',
       feed_flagged: 'Forum: content with a controlled word auto-hidden (to HR)',
@@ -2293,7 +2296,7 @@ const en: typeof vi = {
       changeTitle: 'Change PIN', changed: 'PIN changed.', step: { old: 'Enter your current PIN', new: 'Enter a new 4-digit PIN', confirm: 'Re-enter the new PIN' },
       admin: { none: 'This person has not set a payslip PIN yet, nothing to reset.', reset: 'Reset payslip PIN', confirm: 'Reset the PIN of {{emp}}? They will have to set a new one.', done: 'PIN of {{emp}} reset.' },
     },
-    provLoading: 'Calculating the estimate for this month…', provTag: 'estimate', provNote: 'ESTIMATED PAY: calculated from the monthly closing (auto-built from attendance while HR has not closed) and the current pay formula. The contract salary is inferred from your most recent payslip; fixed allowances or items HR enters separately may be missing. Figures still change with daily attendance and HR closing; this is not the official payslip.', provMissing: 'Cannot estimate pay for this period yet', provReason: { no_profile: 'There is no pay profile and no recent full-month payslip to infer your contract salary from, so no estimate. The official payslip appears once HR uploads it.', temp: 'Estimates are not available for temporary workers.', calc_error: 'Not enough data to calculate. The official payslip appears once HR uploads it.' }, how: {
+    officialOnly: 'Your payslip appears only after HR uploads it for that month. You will get a bell notification when it is ready. Estimated pay is no longer shown.', how: {
       title: 'How your payslip is calculated', show: 'Show calculation', hide: 'Hide calculation', note: 'Explained with the figures on your payslip and the rates in force for this period.', unit: { hours: 'h', days: 'days' },
       t: { hours: 'Paid hours', base: 'Base salary', allow: 'Living & travel allowances', rate: 'Hourly rate', night: 'Night-shift allowance', overtime: 'Overtime pay', hungyen: 'Hung Yen support', hungyenGeneric: 'Hung Yen support', female: 'Women allowance', other: 'Other allowance', insurance: 'Insurance (social, health, unemployment)', union: 'Union fee', tax: 'Personal income tax', deduction: 'Total deductions', net: 'Net pay', },
       ot: { 1: 'Weekday before 10pm', 2: 'Weekday after 10pm', 3: 'Weekday night', 4: 'Sunday day shift', 5: 'Sunday night', 6: 'Holiday day shift (extra part)', 7: 'Holiday night (extra part)' },
@@ -2809,6 +2812,7 @@ const ko: typeof vi = {
       ojt_assigned: 'OJT: 멘토 지정(결재자·멘토·신입에게)',
       ojt_mentorPending: 'OJT: 멘토 지정 대기 신입사원이 있는 부서장에게 매일 알림(부서 외 수신자는 수신자 버튼에서 추가, 둘 다 발송 선택)',
       ojt_reminder: 'OJT: 오늘 일지 미작성 시 16:00 알림',
+      march_survey: '행군 평가: 참가자 설문 오픈 + 미제출자 알림',
       foodvote_open: '월간 식단 투표: 1일 오픈 + 마감일 미투표자 알림',
       kpi_flow: '부서 KPI: 시트 배정, 제출, 승인 / 반려, 기간 잠금 / 재개(입력자·승인자에게)',
       feed_flagged: '포럼: 관리 단어 포함으로 자동 숨김(인사팀에게)',
@@ -3609,7 +3613,7 @@ const ko: typeof vi = {
       changeTitle: 'PIN 변경', changed: 'PIN이 변경되었습니다.', step: { old: '현재 PIN을 입력하세요', new: '새 4자리 PIN을 입력하세요', confirm: '새 PIN을 다시 입력하세요' },
       admin: { none: '이 사용자는 아직 급여명세서 PIN을 설정하지 않아 초기화할 필요가 없습니다.', reset: '급여명세서 PIN 초기화', confirm: '{{emp}}의 PIN을 초기화할까요? 새 PIN을 설정해야 합니다.', done: '{{emp}}의 PIN을 초기화했습니다.' },
     },
-    provLoading: '이번 달 예상 급여 계산 중…', provTag: '예상', provNote: '예상 급여: 월 마감(HR 마감 전에는 근태에서 자동 집계)과 현재 급여 공식으로 계산했습니다. 계약 급여는 가장 최근 급여명세서에서 추정하며, 고정 수당이나 HR이 별도로 입력하는 항목은 빠질 수 있습니다. 일별 근태와 HR 마감에 따라 바뀔 수 있으며 공식 급여명세서가 아닙니다.', provMissing: '이 기간은 아직 예상 급여를 계산할 수 없습니다', provReason: { no_profile: '급여 정보도 없고 계약 급여를 추정할 최근 급여명세서도 없어 예상 계산이 안 됩니다. HR이 업로드하면 공식 명세서가 표시됩니다.', temp: '임시직은 예상 급여를 제공하지 않습니다.', calc_error: '계산할 데이터가 부족합니다. HR이 업로드하면 공식 명세서가 표시됩니다.' }, how: {
+    officialOnly: '급여명세서는 인사팀(HR)이 해당 월의 명세서를 등록한 후에만 표시됩니다. 등록되면 알림(벨)으로 알려 드립니다. 예상 급여는 더 이상 표시되지 않습니다.', how: {
       title: '급여명세서 계산 방법', show: '계산 방법 보기', hide: '계산 방법 숨기기', note: '명세서의 금액과 이 기간에 적용된 기준으로 설명합니다.', unit: { hours: '시간', days: '일' },
       t: { hours: '유급 시간', base: '기본급', allow: '생활·교통 수당', rate: '시급', night: '야간 수당', overtime: '연장근로 수당', hungyen: '흥옌 지원금', hungyenGeneric: '흥옌 지원금', female: '여성 수당', other: '기타 수당', insurance: '보험(사회·건강·실업)', union: '노조비', tax: '개인소득세', deduction: '총 공제', net: '실수령액', },
       ot: { 1: '평일 22시 이전', 2: '평일 22시 이후', 3: '평일 야간', 4: '일요일 주간', 5: '일요일 야간', 6: '공휴일 주간(추가분)', 7: '공휴일 야간(추가분)' },
@@ -4022,6 +4026,7 @@ for (const lng of ['vi', 'en', 'ko'] as const) {
   i18n.addResourceBundle(lng, 'translation', DEVICES_BUNDLES[lng], true, false)   // Quản lý thiết bị + in tem (trình chỉnh tem trên web)
   i18n.addResourceBundle(lng, 'translation', ONBOARDING_BUNDLES[lng], true, false)   // Ký 1 lần trên tablet + 7 form NV mới (màn ký, màn HR, mẫu form)
   i18n.addResourceBundle(lng, 'translation', TRAINING_BUNDLES[lng], true, false)   // Điểm danh buổi đào tạo bằng QR (quét, màn chiếu, quản lý + thống kê phát phiếu)
+  i18n.addResourceBundle(lng, 'translation', MARCH_BUNDLES[lng], true, false)   // Hành quân: đợt đi, người đi, form đánh giá bắt buộc sau khi về
   i18n.addResourceBundle(lng, 'translation', MONTH_REVIEW_BUNDLES[lng], true, false)   // "Tháng của tôi" + tủ huy hiệu
   i18n.addResourceBundle(lng, 'translation', REC_GRID_BUNDLES[lng], true, false)   // bảng Quản lý CV sửa trực tiếp + trạng thái đọc CV
   i18n.addResourceBundle(lng, 'translation', REC_MAIL_BULK_BUNDLES[lng], true, false)   // gửi mẫu mail cho nhiều CV đã chọn

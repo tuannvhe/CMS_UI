@@ -184,6 +184,6 @@
 
 /* Khoá khung CMS khi bắt buộc bình chọn: menu, thanh trên, tab mở, nút chat không bấm được; chỉ còn làm phiếu. */
 .app-shell.fv-locked .app-rail, .app-shell.fv-locked .app-side, .app-shell.fv-locked .app-topbar, .app-shell.fv-locked .app-mobilebar,
-.app-shell.fv-locked .side-toggle { pointer-events: none; user-select: none; filter: grayscale(.6) opacity(.55); }
+.app-shell.fv-locked .side-toggle, .app-shell.fv-locked .nvc-search, .app-shell.fv-locked .nvc-search-ico, .app-shell.fv-locked .nvc-scroll, .app-shell.fv-locked .nvc-col-list { pointer-events: none; user-select: none; filter: grayscale(.6) opacity(.55); }
 .app-shell.fv-locked .qa-fab, .app-shell.fv-locked [class*='qa-bubble'] { pointer-events: none; opacity: .4; }
 .fv-lock-note { display: flex; align-items: center; gap: 10px; margin: 0 auto 14px; max-width: 980px; padding: 10px 14px; border-radius: 12px; border: 1px solid #E9C46A; background: #FFF4DB; color: #6B4A00; font-weight: 600; font-size: 14px; }

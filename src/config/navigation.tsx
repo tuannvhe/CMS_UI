@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { HN_MODULE } from './hnModules'
 import {
   AuditOutlined, ClockCircleOutlined, CheckSquareOutlined, FieldTimeOutlined, FileTextOutlined, HomeOutlined,
-  SafetyCertificateOutlined, TeamOutlined, EditOutlined, ScheduleOutlined, SettingOutlined, SkinOutlined, UserOutlined, DashboardOutlined, FormOutlined, ApartmentOutlined, BellOutlined, MailOutlined, GlobalOutlined, SolutionOutlined, ThunderboltOutlined, AppstoreOutlined, CalendarOutlined, RetweetOutlined, DeleteOutlined, LogoutOutlined, RollbackOutlined, BarChartOutlined, KeyOutlined, IdcardOutlined, FileDoneOutlined, UploadOutlined, NotificationOutlined, CustomerServiceOutlined, WalletOutlined, MessageOutlined, UserSwitchOutlined, HourglassOutlined, SwapOutlined, CarryOutOutlined, FundOutlined, MedicineBoxOutlined, CarOutlined, CalculatorOutlined, LockOutlined, RobotOutlined, BlockOutlined, CompassOutlined, ClearOutlined, DatabaseOutlined, LineChartOutlined, GiftOutlined, CoffeeOutlined, ReadOutlined, LaptopOutlined, EnvironmentOutlined, AimOutlined, ControlOutlined, TranslationOutlined, FileSearchOutlined, UserDeleteOutlined, DiffOutlined, EyeOutlined, HeartOutlined, QuestionCircleOutlined } from '@ant-design/icons'
+  SafetyCertificateOutlined, TeamOutlined, EditOutlined, ScheduleOutlined, SettingOutlined, SkinOutlined, UserOutlined, DashboardOutlined, FormOutlined, ApartmentOutlined, BellOutlined, MailOutlined, GlobalOutlined, SolutionOutlined, ThunderboltOutlined, AppstoreOutlined, CalendarOutlined, RetweetOutlined, DeleteOutlined, LogoutOutlined, RollbackOutlined, BarChartOutlined, KeyOutlined, IdcardOutlined, FileDoneOutlined, UploadOutlined, NotificationOutlined, CustomerServiceOutlined, WalletOutlined, MessageOutlined, UserSwitchOutlined, HourglassOutlined, SwapOutlined, CarryOutOutlined, FundOutlined, MedicineBoxOutlined, CarOutlined, CalculatorOutlined, LockOutlined, RobotOutlined, BlockOutlined, CompassOutlined, ClearOutlined, DatabaseOutlined, LineChartOutlined, GiftOutlined, CoffeeOutlined, ReadOutlined, LaptopOutlined, EnvironmentOutlined, AimOutlined, ControlOutlined, TranslationOutlined, FileSearchOutlined, UserDeleteOutlined, DiffOutlined, EyeOutlined, HeartOutlined, QuestionCircleOutlined, TrophyOutlined } from '@ant-design/icons'
 
 /**
  * Cấu hình điều hướng duy nhất của ứng dụng.
@@ -239,6 +239,8 @@ export const WORKSPACES: Workspace[] = [
       { key: 'exerciseSeasons', path: '/exercise/seasons', labelKey: 'nav.exerciseSeasons', descKey: 'nav.exerciseSeasonsDesc', icon: <ThunderboltOutlined />, adminOnly: true },
       { key: 'trainingScan', path: '/training/scan', labelKey: 'nav.trainingScan', descKey: 'nav.trainingScanDesc', icon: <ReadOutlined /> },
       { key: 'trainingManage', path: '/training/manage', labelKey: 'nav.trainingManage', descKey: 'nav.trainingManageDesc', icon: <TeamOutlined />, adminOnly: true },
+      { key: 'marchMy', path: '/march', labelKey: 'nav.marchMy', descKey: 'nav.marchMyDesc', icon: <TrophyOutlined /> },
+      { key: 'marchManage', path: '/march/manage', labelKey: 'nav.marchManage', descKey: 'nav.marchManageDesc', icon: <TrophyOutlined />, adminOnly: true },
     ],
   },
   {

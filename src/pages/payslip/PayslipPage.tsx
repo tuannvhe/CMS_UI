@@ -24,7 +24,7 @@ export default function PayslipPage() {
   const [changing, setChanging] = useState(false)
   const lock = () => {
     payslipPin.lock(); setUnlocked(false)
-    for (const k of ['mine', 'provisional', 'explain']) qc.removeQueries({ queryKey: ['payslip', k] })
+    for (const k of ['mine', 'explain']) qc.removeQueries({ queryKey: ['payslip', k] })
   }
   // Vé mở khoá hết hạn thì khoá lại màn hình (không để số tiền nằm trên màn hình bỏ quên)
   useEffect(() => {
@@ -33,51 +33,45 @@ export default function PayslipPage() {
     return () => window.clearInterval(id)
   })
   const periods = useQuery({ queryKey: ['payslip', 'periods'], queryFn: payslip.periods, retry: false })
-  const prov = useQuery({ queryKey: ['payslip', 'provisional'], queryFn: payslip.provisional, enabled: unlocked, retry: false, staleTime: 60_000 })
   const [period, setPeriod] = useState<string>()
   const [picked, setPicked] = useState(false)
   const [show, setShow] = useState(false)
 
-  const provList = useMemo(() => prov.data ?? [], [prov.data])
-  const isProv = !!period && provList.some((p) => p.period === period)
-  const provItem = provList.find((p) => p.period === period)
-  // Kỳ chưa có phiếu lương HR nhập nhưng có thể tạm tính (tháng hiện tại / tháng trước) được xếp lên đầu danh sách kỳ
-  const list = useMemo(() => [...provList.map((p) => ({ period: p.period, rows: 0, lastImported: null as string | null })), ...(periods.data ?? [])], [periods.data, provList])
-  // Chưa tự chọn kỳ nào thì mở kỳ mới nhất; khi phiếu tạm tính tải xong (chậm hơn vì phải tổng hợp công) thì chuyển sang kỳ tạm tính
+  // Chỉ có các kỳ HR đã đăng phiếu lương
+  const list = useMemo(() => periods.data ?? [], [periods.data])
+  // Chưa tự chọn kỳ nào thì mở kỳ mới nhất
   useEffect(() => { if (!picked && list.length) setPeriod(list[0].period) }, [list, picked])
-  const real = useQuery({ queryKey: ['payslip', 'mine', period], queryFn: () => payslip.mine(period!), enabled: unlocked && !!period && !isProv, retry: false, staleTime: 0, gcTime: 0 })
-  const slip = isProv ? { data: provItem?.slip ?? undefined, isLoading: false, isError: false, error: null as unknown } : real
+  const slip = useQuery({ queryKey: ['payslip', 'mine', period], queryFn: () => payslip.mine(period!), enabled: unlocked && !!period, retry: false, staleTime: 0, gcTime: 0 })
 
   // Cách tính: mọi khoản của phiếu (kể cả 0), mỗi khoản một dòng; chỉ tải khi bật hiện số
-  const explain = useQuery({ queryKey: ['payslip', 'explain', period], queryFn: () => payslip.explain(period!), enabled: SHOW_HOW && unlocked && !!period && show && !(isProv && !provItem?.slip), retry: false, staleTime: 0, gcTime: 0 })
+  const explain = useQuery({ queryKey: ['payslip', 'explain', period], queryFn: () => payslip.explain(period!), enabled: SHOW_HOW && unlocked && !!period && show, retry: false, staleTime: 0, gcTime: 0 })
 
   // Máy chủ báo cần mã (vé hết hạn / mã vừa bị đặt lại / đổi ở máy khác) → về màn nhập mã
-  const pinNeeded = [prov.error, real.error, explain.error].some((e) => e && apiError(e).code === 'pin_required')
+  const pinNeeded = [slip.error, explain.error].some((e) => e && apiError(e).code === 'pin_required')
   useEffect(() => { if (pinNeeded && unlocked) lock() })
-  const none = periods.isSuccess && prov.isFetched && list.length === 0
+  const none = periods.isSuccess && list.length === 0
   const notFound = slip.isError && apiError(slip.error).code === 'not_found'
-  const provMissing = isProv && !provItem?.slip
 
   return (
     <div className="page wide payslip">
       <PageBanner avatar={<Avatar size={56} icon={<WalletOutlined />} style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }} />} title={t('nav.payslip')} subtitle={t('nav.payslipDesc')} />
+      {/* pay-toolbar: khối này không in ra cùng phiếu */}
+      <div className="pay-toolbar"><Alert type="info" showIcon style={{ flex: 1 }} title={t('pay.officialOnly')} /></div>
       {!unlocked ? <PayslipPinGate onUnlocked={() => setUnlocked(true)} /> : none ? <Empty description={t('pay.none')} /> : (
         <>
           <div className="pay-toolbar">
             <Space wrap>
-              <Select style={{ width: 160 }} value={period} onChange={(v) => { setPicked(true); setPeriod(v) }} loading={periods.isLoading || prov.isLoading} options={list.map((p) => ({ value: p.period, label: provList.some((x) => x.period === p.period) ? `${p.period} · ${t('pay.provTag')}` : p.period }))} />
-              {prov.isLoading && <span style={{ color: 'var(--c-muted)' }}>{t('pay.provLoading')}</span>}
+              <Select style={{ width: 160 }} value={period} onChange={(v) => { setPicked(true); setPeriod(v) }} loading={periods.isLoading} options={list.map((p) => ({ value: p.period, label: p.period }))} />
               <span><Switch checked={show} onChange={setShow} checkedChildren={<EyeOutlined />} unCheckedChildren={<EyeInvisibleOutlined />} /> {t(show ? 'pay.hide' : 'pay.show')}</span>
             </Space>
             <Space wrap>
-              <Button icon={<PrinterOutlined />} onClick={() => window.print()} disabled={!slip.data || !show || isProv}>{t('pay.print')}</Button>
+              <Button icon={<PrinterOutlined />} onClick={() => window.print()} disabled={!slip.data || !show}>{t('pay.print')}</Button>
               <Button icon={<KeyOutlined />} onClick={() => setChanging(true)}>{t('pay.pin.change')}</Button>
               <Button icon={<LockOutlined />} onClick={lock}>{t('pay.pin.lock')}</Button>
             </Space>
           </div>
-          {slip.isLoading || periods.isLoading ? <Skeleton active paragraph={{ rows: 10 }} /> : provMissing ? <Result status="info" title={t('pay.provMissing')} subTitle={t(`pay.provReason.${provItem?.reason ?? 'calc_error'}`)} /> : notFound ? <Result status="info" title={t('pay.notFound')} /> : slip.isError ? <Alert type="error" showIcon title={t('usr.err.generic')} /> : slip.data && (
+          {slip.isLoading || periods.isLoading ? <Skeleton active paragraph={{ rows: 10 }} /> : notFound ? <Result status="info" title={t('pay.notFound')} /> : slip.isError ? <Alert type="error" showIcon title={t('usr.err.generic')} /> : slip.data && (
             <>
-              {isProv && <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={t('pay.provNote')} />}
               <section className="pay-head">
                 <div>
                   <div className="ph-name">{slip.data.fullName}</div>

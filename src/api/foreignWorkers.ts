@@ -18,9 +18,9 @@ export interface FwEntry {
   flightDate: string | null; flightNo: string | null; flightTime: string | null; flightGate: string | null
   visaNo: string | null; visaType: string | null; visaFrom: string | null; visaTo: string | null
   entryDate: string | null; entryGate: string | null; permittedTo: string | null; ocrCheck: string | null
-  resAddress: string | null; resTo: string | null; resRemainDays: number | null; resAt: string | null; resConfirmedAt: string | null; resConfirmedBy: string | null
+  resAddress: string | null; resTo: string | null; resRemainDays: number | null; stampIsVisa?: boolean; trip: number; latest: boolean; resAt: string | null; resConfirmedAt: string | null; resConfirmedBy: string | null
   returnNote: string | null; submittedAt: string | null; confirmedAt: string | null; confirmedBy: string | null; extendCount: number
-  exitDate: string | null; exitGate: string | null; dueDate: string | null; remainDays: number | null; alerts: FwAlert[]; files: FwFile[]
+  exitDate: string | null; exitGate: string | null; dueDate: string | null; remainDays: number | null; /** Chỉ có khi mở hồ sơ. */ canDelete: boolean; alerts: FwAlert[]; files: FwFile[]
 }
 export interface FwLog { id: number; at: string; actor: string; action: string; detail: string | null }
 export interface FwList { rows: FwEntry[]; today: string; canRead: boolean; canAi: boolean; warnDays: number; residenceDays: number; extendMonths: number }
@@ -59,6 +59,8 @@ const save = async (http: AxiosInstance, url: string, name: string) => {
   URL.revokeObjectURL(href)
 }
 
+export interface FwDeleted { id: number; fullName: string; passportNo: string; contractorName: string; stage: FwStage; deletedAt: string; deletedBy: string }
+
 /** Các lời gọi dùng chung cho màn nhân sự và cổng nhà thầu, chỉ khác gốc đường dẫn (quyền kiểm ở máy chủ). */
 function entries(http: AxiosInstance, base: string) {
   const at = (id: number) => `${base}/entries/${id}`
@@ -73,7 +75,11 @@ function entries(http: AxiosInstance, base: string) {
     readFile: (fileId: number) => http.get<FwRead>(`${base}/files/${fileId}/read`).then((r) => r.data),
     create: (b: FwRequestInput, file: File) => http.post<{ id: number }>(`${base}/entries`, form({ data: JSON.stringify(b), file }), UPLOAD).then((r) => r.data),
     update: (id: number, b: FwRequestInput) => http.put(at(id), b),
+    /** Vào lại khi visa nhiều lần còn hạn: lượt mới mang theo giấy tờ của lượt cũ. Trả mã lượt mới. */
+    reenter: (id: number, b: { planDate: string; planGate: string; planExitDate: string | null; multiple: boolean }) => http.post<{ id: number }>(`${at(id)}/reenter`, b).then((r) => r.data.id),
     cancel: (id: number, note?: string) => http.post(`${at(id)}/cancel`, { note }),
+    /** Xoá: ẩn khỏi mọi màn hình, chỉ quản trị khôi phục được. */
+    remove: (id: number) => http.delete(at(id)),
     upload: (id: number, kind: FwFileKind, file: File) => http.post(`${at(id)}/files/${kind}`, form({ file }), UPLOAD),
     flight: (id: number, b: FwFlightInput) => http.post(`${at(id)}/flight`, b),
     /** Một chuyến cho cả đoàn, kèm một ảnh vé dùng chung. */
@@ -98,6 +104,8 @@ export const fwHr = {
   confirm: (id: number) => api.post(`${HR}/entries/${id}/confirm`),
   sendBack: (id: number, note: string) => api.post(`${HR}/entries/${id}/return`, { note }),
   confirmResidence: (id: number, ok: boolean) => api.post(`${HR}/entries/${id}/residence-confirm`, { ok }),
+  deleted: () => api.get<FwDeleted[]>(`${HR}/deleted`).then((r) => r.data),
+  restore: (id: number) => api.post(`${HR}/deleted/${id}/restore`),
   exportExcel: (ids: number[]) => save(api, `${HR}/export?ids=${ids.join(',')}`, 'foreign-workers.xlsx'),
   photos: (ids: number[]) => save(api, `${HR}/photos?ids=${ids.join(',')}`, 'foreign-workers-photos.zip'),
   contractors: () => api.get<FwContractor[]>(`${HR}/contractors`).then((r) => r.data),

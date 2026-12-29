@@ -64,6 +64,9 @@ import CultureAnswerPage from './pages/other/CultureAnswerPage'
 import MealRegisterPage from './pages/meals/MealRegisterPage'
 import FoodVotePage from './pages/meals/FoodVotePage'
 import FoodVoteManagePage from './pages/meals/FoodVoteManagePage'
+import MarchMyPage from './pages/march/MarchMyPage'
+import MarchSurveyPage from './pages/march/MarchSurveyPage'
+import MarchManagePage from './pages/march/MarchManagePage'
 import TrainingScanPage from './pages/training/TrainingScanPage'
 import TrainingManagePage from './pages/training/TrainingManagePage'
 import TrainingDisplayPage from './pages/training/TrainingDisplayPage'
@@ -305,6 +308,8 @@ const IMPLEMENTED = new Set([
   '/meals/vote/manage',
   '/training/scan',
   '/training/manage',
+  '/march',
+  '/march/manage',
   '/other/devices',
   '/other/foreign-workers',
   '/exercise/seasons',
@@ -440,6 +445,9 @@ export default function App() {
         <Route path="meals/vote/:site" element={<RequireStaff><FoodVotePage /></RequireStaff>} />   {/* /meals/vote/hy, /meals/vote/bn: link riêng từng nhà máy */}
         <Route path="meals/vote/manage" element={<RequireAdmin><FoodVoteManagePage /></RequireAdmin>} />
         <Route path="training/scan" element={<RequireStaff><TrainingScanPage /></RequireStaff>} />   {/* link QR: /training/scan?s=&k=in|out&t= ; chưa đăng nhập thì đăng nhập rồi quay lại */}
+        <Route path="march" element={<RequireStaff><MarchMyPage /></RequireStaff>} />
+        <Route path="march/survey/:id" element={<RequireStaff><MarchSurveyPage /></RequireStaff>} />   {/* form đánh giá bắt buộc sau hành quân, link trong thông báo */}
+        <Route path="march/manage" element={<RequireAdmin><MarchManagePage /></RequireAdmin>} />
         <Route path="training/manage" element={<RequireAdmin><TrainingManagePage /></RequireAdmin>} />
         <Route path="training/manage/display/:id" element={<RequireAdmin><TrainingDisplayPage /></RequireAdmin>} />
         <Route path="devices/info" element={<RequireStaff><DeviceInfoPage /></RequireStaff>} />   {/* link trong QR trên tem: /devices/info?c=<mã vạch> */}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, App as AntApp, AutoComplete, Button, DatePicker, Descriptions, Form, Input, Popconfirm, Spin, Tag, Timeline, TimePicker } from 'antd'
-import { CheckCircleFilled, CheckOutlined, EditOutlined, HistoryOutlined, RollbackOutlined } from '@ant-design/icons'
+import { CheckCircleFilled, CheckOutlined, DeleteOutlined, EditOutlined, HistoryOutlined, LoginOutlined, RollbackOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -9,13 +9,14 @@ import { apiError } from '../../api/healthLeave'
 import { AppModal } from '../../components/AppModal'
 import { useToast } from '../../hooks/useToast'
 import { EditPersonModal, type PersonHint } from './AddPeopleModal'
-import { AiFill, usePickedRead, useSavedRead, type AiField } from './AiRead'
-import { DATE, day, DropBox, DueText, errorText, FileCard, fmt, GATES, isComing, isInside, iso, NextLine, nextOf, PickFile, type FwStep } from './fwShared'
+import { aiDiffs, AiFill, usePickedRead, useSavedRead, type AiField } from './AiRead'
+import { ReenterModal } from './ReenterModal'
+import { canReenter, DATE, day, DropBox, DueText, errorText, FileCard, fmt, GATES, isComing, isInside, iso, NextLine, nextOf, PickFile, TripTag, type FwStep } from './fwShared'
 
 type Panel = FwStep | 'log'
 /** run(…, next = true): xong thì tự chuyển sang bước tiếp theo. */
-interface Ctx { api: FwApi; e: FwEntry; isHr: boolean; run: (f: () => Promise<unknown>, done?: string, next?: boolean) => Promise<boolean>; busy: boolean; residenceDays: number; extendMonths: number }
-interface Props { api: FwApi; id: number | null; isHr: boolean; residenceDays: number; extendMonths: number; /** Mở từ tab Tạm trú: vào thẳng bước đó thay vì bước đang cần làm. */ startAt?: FwStep; onClose: () => void }
+interface Ctx { api: FwApi; e: FwEntry; isHr: boolean; run: (f: () => Promise<unknown>, done?: string, next?: boolean) => Promise<boolean>; busy: boolean; residenceDays: number; extendMonths: number; onGo: (id: number) => void; onDelete: () => void }
+interface Props { api: FwApi; id: number | null; isHr: boolean; residenceDays: number; extendMonths: number; /** Mở từ tab Tạm trú: vào thẳng bước đó thay vì bước đang cần làm. */ startAt?: FwStep; onClose: () => void; /** Chuyển sang hồ sơ khác (lượt nhập cảnh lại vừa tạo). */ onGo: (id: number) => void }
 
 const stepsOf = (e: FwEntry): { key: FwStep; done: boolean }[] => [
   { key: 'info', done: true },
@@ -24,9 +25,10 @@ const stepsOf = (e: FwEntry): { key: FwStep; done: boolean }[] => [
 ]
 
 /** Hồ sơ một người, mỗi lần chỉ hiện một bước và tự mở đúng bước đang cần làm. Nhà thầu và nhân sự dùng chung; máy chủ kiểm lại quyền của từng nút. */
-export function EntryModal({ api, id, isHr, residenceDays, extendMonths, startAt, onClose }: Props) {
+export function EntryModal({ api, id, isHr, residenceDays, extendMonths, startAt, onClose, onGo }: Props) {
   const { t } = useTranslation()
   const toast = useToast()
+  const { modal } = AntApp.useApp()
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [picked, setPicked] = useState<{ id: number; panel: Panel } | null>(null)   // null = theo bước đang cần làm
@@ -37,7 +39,15 @@ export function EntryModal({ api, id, isHr, residenceDays, extendMonths, startAt
     setBusy(true)
     try { await f(); toast.success(t(done)); await qc.invalidateQueries({ queryKey: ['fw', role] }); if (next) setPicked(null); return true } catch (x) { toast.error(errorText(t, x)); void qc.invalidateQueries({ queryKey: ['fw', role] }); return false } finally { setBusy(false) }
   }
-  const ctx = e && { api, e, isHr, run, busy, residenceDays, extendMonths }
+  const close = () => { setPicked(null); onClose() }
+  const onDelete = () => e && void modal.confirm({
+    title: t('fw.del.title', { name: e.fullName }), content: t(isHr ? 'fw.del.textHr' : 'fw.del.text'), okText: t('fw.del.ok'), cancelText: t('fw.close'), okButtonProps: { danger: true }, autoFocusButton: 'cancel',
+    onOk: async () => {
+      try { await api.remove(e.id); toast.success(t('fw.del.done')); close(); qc.removeQueries({ queryKey: ['fw', role, 'entry', e.id] }) } catch (x) { toast.error(errorText(t, x)) }
+      void qc.invalidateQueries({ queryKey: ['fw', role] })
+    },
+  })
+  const ctx = e && { api, e, isHr, run, busy, residenceDays, extendMonths, onGo, onDelete }
   const next = e && nextOf(e, isHr)
   const panel: Panel = picked && picked.id === id ? picked.panel : startAt ?? next?.step ?? 'info'
   const open = (p: Panel) => setPicked({ id: id!, panel: p })
@@ -50,7 +60,7 @@ export function EntryModal({ api, id, isHr, residenceDays, extendMonths, startAt
   }, [panel, id, ctx === undefined])   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <AppModal open={id !== null} onClose={() => { setPicked(null); onClose() }} size="xl" title={e?.fullName ?? '…'} subtitle={e && [e.passportNo, isHr ? e.contractorName : null, t(`fw.kind.${e.visaKind}`)].filter(Boolean).join(' · ')}>
+    <AppModal open={id !== null} onClose={close} size="xl" title={e ? <>{e.fullName}<TripTag entry={e} /></> : '…'} subtitle={e && [e.passportNo, isHr ? e.contractorName : null, t(`fw.kind.${e.visaKind}`)].filter(Boolean).join(' · ')}>
       {q.isError ? <Alert type="error" showIcon title={errorText(t, q.error)} /> : !ctx || !next ? <Spin /> : (
         <div key={ctx.e.id}>
           <div className="fw-head">
@@ -77,7 +87,7 @@ export function EntryModal({ api, id, isHr, residenceDays, extendMonths, startAt
   )
 }
 
-function Info({ api, e, isHr, run, busy }: Ctx) {
+function Info({ api, e, isHr, run, busy, onDelete }: Ctx) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
   const qc = useQueryClient()
@@ -98,7 +108,8 @@ function Info({ api, e, isHr, run, busy }: Ctx) {
         {canEdit && <AiFill read={read} fields={[ai('fullName', 'fw.name'), ai('passportNo', 'fw.passportNo'), ai('dob', 'fw.dob', fmt), ai('passportExpiry', 'fw.passportExpiry', fmt)]} />}
         <div className="fw-act">
           {canEdit && <Button icon={<EditOutlined />} onClick={() => { setSuggest({}); setEditing(true) }}>{t('fw.edit')}</Button>}
-          {isComing(e) && <Popconfirm title={t('fw.cancelAsk')} okText={t('fw.yes')} cancelText={t('fw.close')} onConfirm={() => run(() => api.cancel(e.id), 'fw.saved', true)}><Button danger type="text" disabled={busy}>{t('fw.cancelEntry')}</Button></Popconfirm>}
+          {isComing(e) && (isHr || !e.canDelete) && <Popconfirm title={t('fw.cancelAsk')} okText={t('fw.yes')} cancelText={t('fw.close')} onConfirm={() => run(() => api.cancel(e.id), 'fw.saved', true)}><Button danger type="text" disabled={busy}>{t('fw.cancelEntry')}</Button></Popconfirm>}
+          {e.canDelete && <Button danger type="text" icon={<DeleteOutlined />} disabled={busy} onClick={onDelete}>{t('fw.del.btn')}</Button>}
         </div>
       </div>
       <EditPersonModal api={api} entry={e} suggest={suggest} open={editing} onClose={() => setEditing(false)} onDone={() => void qc.invalidateQueries({ queryKey: ['fw', isHr ? 'hr' : 'contractor'] })} />
@@ -172,8 +183,27 @@ function Arrival({ api, e, isHr, run, busy }: Ctx) {
   Form.useWatch([], form)
   // Chỉ tự điền lúc nhà thầu đang khai; hồ sơ đã gửi thì AI chỉ nêu chỗ khác để người xem quyết định
   const auto = isComing(e)
+  const renewed = has('extension')   // đã gia hạn: hạn trên ảnh visa gốc không còn đúng, đừng đem ra so
   const aiDay = (from: string, name: 'visaTo' | 'visaFrom' | 'entryDate' | 'permittedTo'): AiField => ({ from, label: t(`fw.${name}`), get: () => iso(form.getFieldValue(name)), set: (v) => form.setFieldValue(name, day(v)), show: fmt, auto })
   const aiText = (name: 'visaType' | 'visaNo'): AiField => ({ from: name, label: t(`fw.${name}`), get: () => form.getFieldValue(name), set: (v) => form.setFieldValue(name, v), auto })
+
+  // Nhân sự xác nhận SỐ LIỆU ĐÃ LƯU: so số đó (không phải ô đang gõ) với ảnh, lệch thì hỏi lại chứ không chặn vì AI có thể đọc sai
+  const passRead = useSavedRead(api, e, 'passport', isHr && e.stage === 'review')
+  const saved = (from: 'visaFrom' | 'visaTo' | 'visaType' | 'visaNo' | 'entryDate' | 'permittedTo' | 'fullName' | 'passportNo' | 'dob' | 'passportExpiry', label: string, isDay = true): AiField => ({ from, label: t(label), get: () => (isDay ? iso(day(e[from])) : e[from]), set: () => {}, show: isDay ? fmt : undefined })
+  const wrong = !isHr || e.stage !== 'review' ? [] : ([
+    [passRead, [saved('fullName', 'fw.name', false), saved('passportNo', 'fw.passportNo', false), saved('dob', 'fw.dob'), saved('passportExpiry', 'fw.passportExpiry')]],
+    [visaRead, [saved('visaFrom', 'fw.visaFrom'), ...(renewed ? [] : [saved('visaTo', 'fw.visaTo')]), saved('visaType', 'fw.visaType', false), saved('visaNo', 'fw.visaNo', false)]],
+    [stampRead, [saved('entryDate', 'fw.entryDate'), saved('permittedTo', 'fw.permittedTo')]],
+  ] as const).flatMap(([read, fields]) => aiDiffs(read, [...fields]).map((f) => {
+    const show = (v: string) => f.show?.(v) ?? v
+    return { label: f.label, text: t('fw.ai.versus', { said: show(f.get()!), seen: show(read!.fields[f.from]!) }) }
+  }))
+  const askAgain = wrong.length > 0 || (isHr && !!e.stampIsVisa)
+  const confirmHr = () => run(() => fwHr.confirm(e.id), 'fw.saved', true)
+  const ask = () => modal.confirm({
+    title: t('fw.ai.askTitle'), okText: t('fw.ai.askOk'), cancelText: t('fw.ai.askBack'), autoFocusButton: 'cancel', onOk: confirmHr,
+    content: <><ul style={{ paddingLeft: 18, margin: '8px 0 12px' }}>{wrong.map((w) => <li key={w.label}>{w.label}: <b>{w.text}</b></li>)}{e.stampIsVisa && <li>{t('fw.stampIsVisa')}</li>}</ul>{t('fw.confirmAsk')}</>,
+  })
 
   const submit = async () => {
     const v = await form.validateFields().catch(() => null)
@@ -207,7 +237,7 @@ function Arrival({ api, e, isHr, run, busy }: Ctx) {
               </p>
             )}
             <h4>{t('fw.perVisa')}</h4>
-            {canEdit && <AiFill read={visaRead} fields={[aiDay('visaFrom', 'visaFrom'), aiDay('visaTo', 'visaTo'), aiText('visaType'), aiText('visaNo')]} />}
+            {canEdit && <AiFill read={visaRead} fields={[aiDay('visaFrom', 'visaFrom'), ...(renewed ? [] : [aiDay('visaTo', 'visaTo')]), aiText('visaType'), aiText('visaNo')]} />}
             <div className="fw-grid">
               <Form.Item name="visaFrom" label={t('fw.visaFrom')}><DatePicker format={DATE} style={{ width: '100%' }} /></Form.Item>
               <Form.Item name="visaTo" label={t('fw.visaTo')} rules={[{ required: true, message: t('fw.required') }]}><DatePicker format={DATE} style={{ width: '100%' }} /></Form.Item>
@@ -217,8 +247,10 @@ function Arrival({ api, e, isHr, run, busy }: Ctx) {
           </section>
           <section className="fw-sec">
             <FileCard api={api} entry={e} kind="stamp" busy={busy} onUpload={up('stamp')} />
+            {e.stampIsVisa && <Alert type="warning" showIcon title={t('fw.stampIsVisa')} style={{ marginTop: 8 }} />}
             <h4>{t('fw.perStamp')}</h4>
-            {canEdit && <AiFill read={stampRead} fields={[aiDay('entryDate', 'entryDate'), aiDay('permittedTo', 'permittedTo')]} />}
+            {/* Ngày viết tay mà AI đọc hai lần không giống nhau: chỉ gợi ý, không tự điền */}
+            {canEdit && <AiFill read={stampRead} fields={[aiDay('entryDate', 'entryDate'), { ...aiDay('permittedTo', 'permittedTo'), auto: auto && !stampRead?.unsure?.includes('permittedTo') }]} />}
             <div className="fw-grid">
               <Form.Item name="entryDate" label={t('fw.entryDate')} rules={[{ required: true, message: t('fw.required') }]}><DatePicker format={DATE} style={{ width: '100%' }} disabledDate={(d) => d.isAfter(dayjs())} /></Form.Item>
               <Form.Item name="permittedTo" label={t('fw.permittedTo')} extra={t('fw.permittedHint')}><DatePicker format={DATE} style={{ width: '100%' }} /></Form.Item>
@@ -233,7 +265,7 @@ function Arrival({ api, e, isHr, run, busy }: Ctx) {
       <div className="fw-act fw-bottom">
         {canEdit && <Button size="large" type={isComing(e) || e.returnNote ? 'primary' : 'default'} loading={busy} disabled={!has('visa') || !has('stamp')} onClick={submit}>{t(isComing(e) || (e.returnNote && !isHr) ? 'fw.submitArrival' : 'fw.updateArrival')}</Button>}
         {isHr && e.stage === 'review' && (
-          <Popconfirm title={t('fw.confirmAsk')} okText={t('fw.confirm')} cancelText={t('fw.cancel')} onConfirm={() => run(() => fwHr.confirm(e.id), 'fw.saved', true)}><Button size="large" type="primary" icon={<CheckOutlined />} loading={busy}>{t('fw.confirm')}</Button></Popconfirm>
+          <Popconfirm title={t('fw.confirmAsk')} okText={t('fw.confirm')} cancelText={t('fw.cancel')} disabled={askAgain} onConfirm={confirmHr}><Button size="large" type="primary" icon={<CheckOutlined />} loading={busy} onClick={askAgain ? ask : undefined}>{t('fw.confirm')}</Button></Popconfirm>
         )}
         {isHr && ['review', 'active'].includes(e.stage) && <Button size="large" icon={<RollbackOutlined />} onClick={() => { setNote(''); setReturning(true) }}>{t('fw.sendBack')}</Button>}
       </div>
@@ -290,7 +322,7 @@ function ResNote({ e, to }: { e: FwEntry; to: Dayjs | null }) {
   return to && e.dueDate && to.isAfter(day(e.dueDate), 'day') ? <p className="fw-warn">{t('fw.resPast', { due: fmt(e.dueDate) })}</p> : null
 }
 
-function ExtendResidence({ api, e, isHr, run, busy }: Omit<Ctx, 'residenceDays' | 'extendMonths'>) {
+function ExtendResidence({ api, e, isHr, run, busy }: Omit<Ctx, 'residenceDays' | 'extendMonths' | 'onGo' | 'onDelete'>) {
   const { t } = useTranslation()
   const [to, setTo] = useState<Dayjs | null>(null)
   const [address, setAddress] = useState(e.resAddress ?? '')
@@ -323,8 +355,10 @@ function Labeled({ id, label, children }: { id: string; label: ReactNode; childr
   return <div className="fw-field"><label htmlFor={id}>{label}</label>{children}</div>
 }
 
-function Leave({ api, e, isHr, run, busy, extendMonths }: Ctx) {
+function Leave({ api, e, isHr, run, busy, extendMonths, onGo }: Ctx) {
   const { t } = useTranslation()
+  const [again, setAgain] = useState(false)
+  const qc = useQueryClient()
   const [to, setTo] = useState<Dayjs | null>(null)
   const [visa, setVisa] = useState<File | null>(null)
   const [exit, setExit] = useState<Dayjs | null>(null)
@@ -379,6 +413,14 @@ function Leave({ api, e, isHr, run, busy, extendMonths }: Ctx) {
           </div>
         )}
       </section>
+      {canReenter(e) && (
+        <section className="fw-sec">
+          <h3>{t('fw.again.title')}</h3>
+          <p className="cell-muted">{t(e.visaKind === 'DN1' ? 'fw.again.hintDn1' : 'fw.again.hint')}</p>
+          <div className="fw-act"><Button size="large" type="primary" icon={<LoginOutlined />} onClick={() => setAgain(true)}>{t('fw.again.title')}</Button></div>
+          <ReenterModal api={api} entry={e} open={again} onClose={() => setAgain(false)} onDone={(next) => { void qc.invalidateQueries({ queryKey: ['fw', isHr ? 'hr' : 'contractor'] }); onGo(next) }} />
+        </section>
+      )}
     </div>
   )
 }

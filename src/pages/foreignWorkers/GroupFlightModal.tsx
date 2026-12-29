@@ -22,6 +22,7 @@ export function GroupFlightModal({ api, people, open, onClose, onDone }: { api: 
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const read = usePickedRead(api, 'ticket', open ? file : null)
+  Form.useWatch([], form)   // vẽ lại khi ô được điền để dòng AI so đúng giá trị đang có
   useEffect(() => {
     if (!open) return
     form.resetFields()
