@@ -60,6 +60,7 @@ export const WORKSPACES: Workspace[] = [
     pages: [
       { key: 'attendance', path: '/attendance', labelKey: 'nav.attendance', descKey: 'nav.attendanceDesc', icon: <ClockCircleOutlined /> },
       { key: 'factoryAttendance', path: '/attendance/factory', labelKey: 'nav.factoryAttendance', descKey: 'nav.factoryAttendanceDesc', icon: <TeamOutlined />, adminOnly: true },
+      { key: 'hyCrew', path: '/attendance/hy-crew', labelKey: 'nav.hyCrew', descKey: 'nav.hyCrewDesc', icon: <CalendarOutlined />, adminOnly: true },   // 2026-12-29 [Truong] - Lịch kíp Hưng Yên (nhập Excel, sửa kíp)
       { key: 'lateEarlyStats', path: '/attendance/late-early-stats', labelKey: 'nav.lateEarlyStats', descKey: 'nav.lateEarlyStatsDesc', icon: <ClockCircleOutlined />, adminOnly: true },
       { key: 'attendanceScoped', path: '/attendance/scoped', labelKey: 'nav.attendanceScoped', descKey: 'nav.attendanceScopedDesc', icon: <EyeOutlined />, adminOnly: true, notAdmin: true },
       { key: 'qa', path: '/qa', labelKey: 'nav.qa', descKey: 'nav.qaDesc', icon: <MessageOutlined /> },
