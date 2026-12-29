@@ -132,6 +132,7 @@ import HySupportRequestPage from './pages/trips/HySupportRequestPage'
 import IdCardsPage from './pages/org/IdCardsPage'
 import IdCardLookupPage from './pages/org/IdCardLookupPage'
 import HySupportPage from './pages/org/HySupportPage'
+import HyCrewPage from './pages/attendance/HyCrewPage'
 import OnboardingSignPage from './pages/org/OnboardingSignPage'
 import OnboardingFormsPage from './pages/org/OnboardingFormsPage'
 import AdminUnitsPage from './pages/org/AdminUnitsPage'
@@ -360,6 +361,7 @@ export default function App() {
         ) : <Route path="feed/*" element={<Navigate to="/" replace />} />}
         <Route path="attendance" element={<RequireStaff><AttendancePage /></RequireStaff>} />
         <Route path="attendance/factory" element={<RequireAdmin><FactoryAttendancePage /></RequireAdmin>} />
+        <Route path="attendance/hy-crew" element={<RequireAdmin><HyCrewPage /></RequireAdmin>} />
         <Route path="attendance/scoped" element={<RequireAdmin><FactoryAttendancePage scoped /></RequireAdmin>} />
         <Route path="attendance/closed" element={<RequireStaff><ClosedAttendancePage /></RequireStaff>} />
         <Route path="attendance/closing" element={<RequireAdmin><ClosedImportPage /></RequireAdmin>} />
@@ -403,6 +405,7 @@ export default function App() {
         <Route path="org/id-cards" element={<RequireAdmin><IdCardsPage /></RequireAdmin>} />
         <Route path="org/id-card-lookup" element={<RequireAdmin><IdCardLookupPage /></RequireAdmin>} />
         <Route path="org/hy-support" element={<RequireAdmin><HySupportPage /></RequireAdmin>} />
+        <Route path="org/hy-crew" element={<Navigate to="/attendance/hy-crew" replace />} />
         <Route path="org/onboarding-sign" element={<RequireAdmin><OnboardingSignPage /></RequireAdmin>} />
         <Route path="org/onboarding-forms" element={<RequireAdmin><OnboardingFormsPage /></RequireAdmin>} />
         <Route path="org/admin-units" element={<RequireAdmin><AdminUnitsPage /></RequireAdmin>} />

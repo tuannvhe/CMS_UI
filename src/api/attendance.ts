@@ -42,6 +42,9 @@ export interface AttendanceDay {
   hungYen?: 'day' | 'night' | 'both' | null
   /** Có lượt chấm ở máy chấm công Hưng Yên trong ngày (người trong danh sách hỗ trợ, không tính ở trọ); chỉ để tích, không đổi cách tính công. */
   hyScan?: boolean
+  /** 2026-12-29 [Truong] - Ca theo lịch kíp nhà máy Hưng Yên (day | night | rest) và kíp A/B/C; null = không đi kíp. */
+  hyCrew?: 'day' | 'night' | 'rest' | null
+  hyCrewTeam?: string | null
   /** Ngày thuộc một đợt công tác đã xác nhận (đăng ký công tác) */
   businessTrip?: boolean
   /** Ngày làm bù (danh sách ngày làm bù đang bật) */

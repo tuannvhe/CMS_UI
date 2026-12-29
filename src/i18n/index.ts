@@ -16,6 +16,7 @@ import { REQUEST_SUGGEST_BUNDLES } from './requestSuggest'
 import { ID_CARD_LOOKUP_BUNDLES } from './idCardLookup'
 import { NAV_COMPACT_BUNDLES } from './navCompact'
 import { HY_SUPPORT_BUNDLES } from './hySupport'
+import { HY_CREW_BUNDLES } from './hyCrew'
 import { CUSTOMS_INVOICE_AI_BUNDLES } from './customsInvoiceAi'
 import { ERP_REQUEST_SYNC_BUNDLES } from './erpRequestSync'
 import { CMP_EXTRA_BUNDLES } from './cmpExtra'
@@ -4043,6 +4044,7 @@ for (const lng of ['vi', 'en', 'ko'] as const) {
   i18n.addResourceBundle(lng, 'translation', ID_CARD_LOOKUP_BUNDLES[lng], true, false)   // màn Tra cứu nhân viên mới từ CCCD (/org/id-card-lookup)
   i18n.addResourceBundle(lng, 'translation', NAV_COMPACT_BUNDLES[lng], true, false)   // thanh menu gọn có ghim (layout/CompactSidebar.tsx)
   i18n.addResourceBundle(lng, 'translation', HY_SUPPORT_BUNDLES[lng], true, false)   // màn Buổi đi hỗ trợ Hưng Yên (/org/hy-support)
+  i18n.addResourceBundle(lng, 'translation', HY_CREW_BUNDLES[lng], true, false)   // 2026-12-29 [Truong] - màn Lịch kíp Hưng Yên (/attendance/hy-crew) + nhãn kíp trên bảng công
   i18n.addResourceBundle(lng, 'translation', CUSTOMS_RECONCILE_BUNDLES[lng], true, false)   // màn Đối soát tờ khai ECUS ↔ ERP (/customs/reconcile)
   i18n.addResourceBundle(lng, 'translation', CUSTOMS_INVOICE_AI_BUNDLES[lng], true, false)   // màn Đọc invoice bằng AI (/customs/invoice-ai)
   i18n.addResourceBundle(lng, 'translation', ERP_REQUEST_SYNC_BUNDLES[lng], true, false)   // màn Đồng bộ đơn lên ERP (/system/erp-sync)
