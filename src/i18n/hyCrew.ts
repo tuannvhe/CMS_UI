@@ -5,7 +5,7 @@ export const HY_CREW_BUNDLES = {
     attFlag: { code: { hy_crew_rest_punch: 'Nghỉ theo lịch kíp nhưng có chấm công' } },
     hyc: {
       tag: 'Kíp {{crew}} · {{kind}}', kind: { day: 'Ngày', night: 'Đêm', rest: 'Nghỉ' },
-      hint: 'Chu kỳ 12 ngày: 4 ngày ca ngày (08:00–20:00) → nghỉ 2 → 4 ngày ca đêm (20:00–08:00) → nghỉ 2. Ngày làm có chấm công (máy khuôn mặt HY) tính 8h; chấm ra từ 20:00 (ca đêm: 08:00 sáng hôm sau) cộng 3h tăng ca. Chủ nhật / lễ tính như ngày thường.',
+      hint: 'Chu kỳ 12 ngày: 4 ngày ca ngày (08:00–20:00) → nghỉ 2 → 4 ngày ca đêm (20:00–08:00) → nghỉ 2. Ngày làm có chấm công (máy khuôn mặt HY) tính 8h; tăng ca tính từ 17:00 (ca đêm: 05:00 sáng) đến giờ chấm ra, theo bước 30 phút, từ 2h trở lên mới tính, tối đa 3h; có đơn tăng ca đã duyệt dài hơn thì tính đến giờ trên đơn. Chủ nhật / lễ tính như ngày thường.',
       tab: { people: 'Danh sách đi kíp', schedule: 'Lịch kíp' },
       col: { code: 'Mã NV', name: 'Họ tên', dept: 'Bộ phận', crew: 'Kíp', start: 'Ngày chuyển kíp', end: 'Ngày kết thúc', note: 'Ghi chú', action: 'Thao tác', date: 'Ngày', dow: 'Thứ' },
       add: { title: 'Thêm / cập nhật 1 người', code: 'Mã nhân viên', crew: 'Kíp', start: 'Ngày chuyển kíp', btn: 'Lưu', excel: 'Nhập Excel' },
@@ -25,7 +25,7 @@ export const HY_CREW_BUNDLES = {
     attFlag: { code: { hy_crew_rest_punch: 'Crew rest day but has punches' } },
     hyc: {
       tag: 'Crew {{crew}} · {{kind}}', kind: { day: 'Day', night: 'Night', rest: 'Rest' },
-      hint: '12-day cycle: 4 day shifts (08:00–20:00) → 2 rest → 4 night shifts (20:00–08:00) → 2 rest. A work day with a punch (Hung Yen face machine) counts 8h; clocking out from 20:00 (night: 08:00 next morning) adds 3h OT. Sundays / holidays count as normal days.',
+      hint: '12-day cycle: 4 day shifts (08:00–20:00) → 2 rest → 4 night shifts (20:00–08:00) → 2 rest. A work day with a punch (Hung Yen face machine) counts 8h; OT runs from 17:00 (night: 05:00) to clock-out in 30-minute steps, only when at least 2h, up to 3h, or up to the end time of a longer approved OT form. Sundays / holidays count as normal days.',
       tab: { people: 'Crew members', schedule: 'Schedule' },
       col: { code: 'Emp. code', name: 'Full name', dept: 'Department', crew: 'Crew', start: 'Crew start date', end: 'End date', note: 'Note', action: 'Actions', date: 'Date', dow: 'Day' },
       add: { title: 'Add / update one person', code: 'Employee code', crew: 'Crew', start: 'Crew start date', btn: 'Save', excel: 'Import Excel' },
@@ -45,7 +45,7 @@ export const HY_CREW_BUNDLES = {
     attFlag: { code: { hy_crew_rest_punch: '교대 휴무일인데 출퇴근 기록 있음' } },
     hyc: {
       tag: '{{crew}}조 · {{kind}}', kind: { day: '주간', night: '야간', rest: '휴무' },
-      hint: '12일 주기: 주간 4일(08:00–20:00) → 휴무 2일 → 야간 4일(20:00–08:00) → 휴무 2일. 근무일에 기록(흥옌 얼굴 인식기)이 있으면 8시간; 20:00 이후 퇴근(야간: 다음날 08:00) 시 연장 3시간. 일요일/공휴일도 평일과 동일.',
+      hint: '12일 주기: 주간 4일(08:00–20:00) → 휴무 2일 → 야간 4일(20:00–08:00) → 휴무 2일. 근무일에 기록(흥옌 얼굴 인식기)이 있으면 8시간; 연장은 17:00(야간: 05:00)부터 퇴근 시각까지 30분 단위로 계산하며 2시간 이상일 때만 인정, 최대 3시간(더 긴 연장 신청이 승인된 경우 신청 종료 시각까지). 일요일/공휴일도 평일과 동일.',
       tab: { people: '교대 근무자', schedule: '교대 일정' },
       col: { code: '사번', name: '이름', dept: '부서', crew: '조', start: '교대 시작일', end: '종료일', note: '비고', action: '작업', date: '날짜', dow: '요일' },
       add: { title: '1명 추가 / 수정', code: '사번', crew: '조', start: '교대 시작일', btn: '저장', excel: '엑셀 가져오기' },
