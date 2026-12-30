@@ -18,7 +18,6 @@ import { useThemeMode } from '../theme/ThemeProvider'
 import { badgeOf, greetingOf } from '../theme/occasions'
 import logoMark from '../assets/logo1.png'
 import logoWord from '../assets/logoB.png'
-import loginPoster from '../assets/login-bg.jpg'
 
 interface FormValues { userId: string; password: string }
 
@@ -148,7 +147,7 @@ export default function LoginPage() {
     <div className={`login-page${showVideo ? ' has-video' : ''}${stageOn && !look.video ? ' video-out' : ''}`} data-bg={look.bg} data-layout={look.layout}>
       {showVideo && (<>
         <div className="login-stage">
-          <video key={videoSrc} ref={videoRef} className="login-video" autoPlay muted loop playsInline preload="auto" poster={loginPoster} aria-hidden tabIndex={-1} disablePictureInPicture
+          <video key={videoSrc} ref={videoRef} className="login-video" autoPlay muted loop playsInline preload="auto" aria-hidden tabIndex={-1} disablePictureInPicture
             onPlay={() => setPaused(false)} onPause={() => setPaused(true)}
             onTimeUpdate={(e) => { const v = e.currentTarget; if (barRef.current && v.duration) barRef.current.style.width = `${(v.currentTime / v.duration) * 100}%` }}
             onEnded={(e) => { const v = e.currentTarget; v.currentTime = 0; void v.play().catch(() => {}) }}>
